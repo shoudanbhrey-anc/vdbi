@@ -148,3 +148,31 @@ export function validateManifest(input: unknown): Manifest {
     legacySources: sources,
   };
 }
+
+export async function loadManifest(root: string = getProjectRoot()): Promise<Manifest> {
+  const manifestPath = resolveInside(root, MANIFEST_FILENAME);
+  let raw: string;
+  try {
+    raw = await readFile(manifestPath, 'utf8');
+  } catch (error) {
+    throw new ManifestError('MANIFEST_READ_FAILED', `Unable to read manifest at ${manifestPath}: ${(error as Error).message}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new ManifestError('MANIFEST_PARSE_FAILED', `Unable to parse manifest JSON: ${(error as Error).message}`);
+  }
+  return validateManifest(parsed);
+}
+
+export type IntegrityResult = {
+  id: string;
+  path: string;
+  ok: boolean;
+  expectedSha256: string;
+  actualSha256: string | null;
+  expectedBytes: number;
+  actualBytes: number | null;
+  reason: string | null;
+};
