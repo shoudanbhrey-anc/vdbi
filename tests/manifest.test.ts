@@ -68,3 +68,24 @@ test('isSafeRelativePath rejects absolute, traversal, empty, and NUL paths', () 
   assert.throws(() => assertSafeRelativePath('../x', 'path'), (e: unknown) =>
     e instanceof ManifestError && e.code === 'UNSAFE_PATH');
 });
+
+test('resolveInside confines target resolution to the project root', () => {
+  assert.equal(resolveInside(repoRoot, 'config/manifest.json'), resolve(repoRoot, 'config/manifest.json'));
+  assert.throws(() => resolveInside('/repo', '../../secret'), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSAFE_PATH');
+});
+
+test('validateManifest rejects malformed roots, schema versions, and fields', () => {
+  assert.throws(() => validateManifest(null), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_MANIFEST');
+  assert.throws(() => validateManifest([]), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_MANIFEST');
+  assert.throws(() => validateManifest(makeManifest({ schemaVersion: 2 })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSUPPORTED_SCHEMA');
+  assert.throws(() => validateManifest(makeManifest({ project: { name: 'vdbi' } })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_PROJECT');
+  assert.throws(() => validateManifest(makeManifest({ directories: { legacy: '../x' } })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSAFE_PATH');
+  assert.throws(() => validateManifest(makeManifest({ legacySources: 'nope' })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCES');
+});
