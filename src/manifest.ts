@@ -176,3 +176,48 @@ export type IntegrityResult = {
   actualBytes: number | null;
   reason: string | null;
 };
+
+export async function verifyLegacySource(
+  root: string,
+  source: LegacySource,
+): Promise<IntegrityResult> {
+  const target = resolveInside(root, source.path);
+  const result: IntegrityResult = {
+    id: source.id,
+    path: source.path,
+    ok: false,
+    expectedSha256: source.sha256,
+    actualSha256: null,
+    expectedBytes: source.sizeBytes,
+    actualBytes: null,
+    reason: null,
+  };
+  let data: Buffer;
+  try {
+    data = await readFile(target);
+  } catch (error) {
+    result.reason = `read_failed: ${(error as Error).message}`;
+    return result;
+  }
+  result.actualBytes = data.length;
+  result.actualSha256 = createHash('sha256').update(data).digest('hex');
+  if (data.length !== source.sizeBytes) {
+    result.reason = `size_mismatch: expected ${source.sizeBytes}, got ${data.length}`;
+    return result;
+  }
+  if (result.actualSha256 !== source.sha256) {
+    result.reason = `hash_mismatch: expected ${source.sha256}, got ${result.actualSha256}`;
+    return result;
+  }
+  result.ok = true;
+  return result;
+}
+
+export async function verifyAllLegacySources(root: string = getProjectRoot()): Promise<IntegrityResult[]> {
+  const manifest = await loadManifest(root);
+  const results: IntegrityResult[] = [];
+  for (const source of manifest.legacySources) {
+    results.push(await verifyLegacySource(root, source));
+  }
+  return results;
+}
