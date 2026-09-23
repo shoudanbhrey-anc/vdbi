@@ -48,3 +48,22 @@ export function isSafeRelativePath(value: unknown): value is string {
   const segments = normalized.split('/');
   return segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 }
+
+export function assertSafeRelativePath(value: unknown, field: string): string {
+  if (!isSafeRelativePath(value)) {
+    throw new ManifestError('UNSAFE_PATH', `Invalid relative path for ${field}: ${String(value)}`);
+  }
+  return value;
+}
+
+export function resolveInside(root: string, relativePath: string): string {
+  assertSafeRelativePath(relativePath, 'relativePath');
+  const base = resolve(root);
+  const target = resolve(base, relativePath);
+  const rel = relative(base, target);
+  if (rel.startsWith('..') || isAbsolute(rel) || rel.split(sep).includes('..')) {
+    throw new ManifestError('PATH_ESCAPE', `Path escapes project root: ${relativePath}`);
+  }
+  return target;
+}
+
