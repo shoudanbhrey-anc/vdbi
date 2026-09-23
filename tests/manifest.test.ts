@@ -30,3 +30,41 @@ const validSource: LegacySource = {
   note: 'empty sample',
 };
 
+function makeManifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    schemaVersion: 1,
+    project: { name: 'vdbi', description: 'test', version: '0.1.0' },
+    directories: { src: 'src', docs: 'docs', legacy: 'docs/legacy' },
+    legacySources: [{ ...validSource }],
+    ...overrides,
+  };
+}
+
+test('loadManifest reads the repository manifest and validates its shape', async () => {
+  const manifest = await loadManifest(repoRoot);
+  assert.equal(manifest.schemaVersion, 1);
+  assert.equal(manifest.project.name, 'vdbi');
+  assert.equal(manifest.legacySources.length, 1);
+  assert.equal(manifest.directories.legacy, 'docs/legacy');
+});
+
+test('verifyAllLegacySources confirms the migrated file is byte-identical to its digest', async () => {
+  const results = await verifyAllLegacySources(repoRoot);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].ok, true);
+  assert.equal(results[0].reason, null);
+  assert.equal(results[0].actualBytes, 19851);
+});
+
+test('isSafeRelativePath rejects absolute, traversal, empty, and NUL paths', () => {
+  assert.equal(isSafeRelativePath('docs/legacy/file.md'), true);
+  assert.equal(isSafeRelativePath(''), false);
+  assert.equal(isSafeRelativePath('a\0b'), false);
+  assert.equal(isSafeRelativePath('/etc/passwd'), false);
+  assert.equal(isSafeRelativePath('C:\\Windows\\system32'), false);
+  assert.equal(isSafeRelativePath('../outside.md'), false);
+  assert.equal(isSafeRelativePath('docs/../outside.md'), false);
+  assert.equal(isSafeRelativePath('docs//file.md'), false);
+  assert.throws(() => assertSafeRelativePath('../x', 'path'), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSAFE_PATH');
+});
