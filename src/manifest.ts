@@ -67,3 +67,84 @@ export function resolveInside(root: string, relativePath: string): string {
   return target;
 }
 
+export function validateManifest(input: unknown): Manifest {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new ManifestError('INVALID_MANIFEST', 'Manifest root must be a JSON object');
+  }
+  const data = input as Record<string, unknown>;
+  if (data.schemaVersion !== 1) {
+    throw new ManifestError('UNSUPPORTED_SCHEMA', `Unsupported schemaVersion: ${String(data.schemaVersion)}`);
+  }
+  const project = data.project;
+  if (project === null || typeof project !== 'object' || Array.isArray(project)) {
+    throw new ManifestError('INVALID_PROJECT', 'Manifest project must be an object');
+  }
+  const p = project as Record<string, unknown>;
+  for (const key of ['name', 'description', 'version']) {
+    if (typeof p[key] !== 'string' || (p[key] as string).trim() === '') {
+      throw new ManifestError('INVALID_PROJECT', `Manifest project.${key} must be a non-empty string`);
+    }
+  }
+  const directories = data.directories;
+  if (directories === null || typeof directories !== 'object' || Array.isArray(directories)) {
+    throw new ManifestError('INVALID_DIRECTORIES', 'Manifest directories must be an object');
+  }
+  for (const [key, value] of Object.entries(directories as Record<string, unknown>)) {
+    assertSafeRelativePath(value, `directories.${key}`);
+  }
+  if (!Array.isArray(data.legacySources)) {
+    throw new ManifestError('INVALID_SOURCES', 'Manifest legacySources must be an array');
+  }
+  const ids = new Set<string>();
+  const sources: LegacySource[] = data.legacySources.map((entry, index) => {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new ManifestError('INVALID_SOURCE', `legacySources[${index}] must be an object`);
+    }
+    const s = entry as Record<string, unknown>;
+    for (const key of ['id', 'originalPath', 'path', 'sha256', 'encoding', 'note']) {
+      if (typeof s[key] !== 'string' || (s[key] as string).trim() === '') {
+        throw new ManifestError('INVALID_SOURCE', `legacySources[${index}].${key} must be a non-empty string`);
+      }
+    }
+    if (typeof s.sizeBytes !== 'number' || !Number.isSafeInteger(s.sizeBytes) || s.sizeBytes < 0) {
+      throw new ManifestError('INVALID_SOURCE', `legacySources[${index}].sizeBytes must be a non-negative safe integer`);
+    }
+    if (s.status !== 'archived') {
+      throw new ManifestError('INVALID_SOURCE', `legacySources[${index}].status must be "archived"`);
+    }
+    if (typeof s.publishable !== 'boolean') {
+      throw new ManifestError('INVALID_SOURCE', `legacySources[${index}].publishable must be a boolean`);
+    }
+    if (!/^[0-9a-f]{64}$/.test(s.sha256 as string)) {
+      throw new ManifestError('INVALID_SOURCE', `legacySources[${index}].sha256 must be a lowercase hex SHA-256 digest`);
+    }
+    assertSafeRelativePath(s.originalPath, `legacySources[${index}].originalPath`);
+    assertSafeRelativePath(s.path, `legacySources[${index}].path`);
+    const id = s.id as string;
+    if (ids.has(id)) {
+      throw new ManifestError('DUPLICATE_SOURCE_ID', `Duplicate legacy source id: ${id}`);
+    }
+    ids.add(id);
+    return {
+      id,
+      originalPath: s.originalPath as string,
+      path: s.path as string,
+      sha256: s.sha256 as string,
+      sizeBytes: s.sizeBytes,
+      encoding: s.encoding as string,
+      status: 'archived',
+      publishable: s.publishable as boolean,
+      note: s.note as string,
+    };
+  });
+  return {
+    schemaVersion: 1,
+    project: {
+      name: p.name as string,
+      description: p.description as string,
+      version: p.version as string,
+    },
+    directories: directories as Record<string, string>,
+    legacySources: sources,
+  };
+}
