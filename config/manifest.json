@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 1,
+  "project": {
+    "name": "vdbi",
+    "description": "Baseline layout and integrity-managed legacy content archive for repository refactoring.",
+    "version": "0.1.0"
+  },
+  "directories": {
+    "config": "config",
+    "src": "src",
+    "scripts": "scripts",
+    "docs": "docs",
+    "legacy": "docs/legacy",
+    "tests": "tests"
+  },
+  "legacySources": [
+    {
+      "id": "legacy-amazon-guide-2026",
+      "originalPath": "2026原创导读：【億彩网】下载-亚马逊图鉴.md",
+      "path": "docs/legacy/2026原创导读：【億彩网】下载-亚马逊图鉴.md",
+      "sha256": "23844e23e6e3335178e1aa2699c52061f5137ccabf10afcceb67041516b4a4cb",
+      "sizeBytes": 19851,
+      "encoding": "utf8",
+      "status": "archived",
+      "publishable": false,
+      "note": "Preserved verbatim as historical source material; promotional links are not endorsed and must not be rendered as active site content."
+    }
+  ]
+}
