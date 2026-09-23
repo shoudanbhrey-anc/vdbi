@@ -89,3 +89,25 @@ test('validateManifest rejects malformed roots, schema versions, and fields', ()
   assert.throws(() => validateManifest(makeManifest({ legacySources: 'nope' })), (e: unknown) =>
     e instanceof ManifestError && e.code === 'INVALID_SOURCES');
 });
+
+test('validateManifest enforces source digests, sizes, status, and unique ids', () => {
+  const badDigest = makeManifest({
+    legacySources: [{ ...validSource, sha256: 'NOT_HEX' }],
+  });
+  assert.throws(() => validateManifest(badDigest), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+
+  const badSize = makeManifest({ legacySources: [{ ...validSource, sizeBytes: -1 }] });
+  assert.throws(() => validateManifest(badSize), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+
+  const badStatus = makeManifest({ legacySources: [{ ...validSource, status: 'draft' }] });
+  assert.throws(() => validateManifest(badStatus), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+
+  const duplicated = makeManifest({
+    legacySources: [{ ...validSource }, { ...validSource }],
+  });
+  assert.throws(() => validateManifest(duplicated), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'DUPLICATE_SOURCE_ID');
+});
