@@ -111,3 +111,51 @@ test('validateManifest enforces source digests, sizes, status, and unique ids', 
   assert.throws(() => validateManifest(duplicated), (e: unknown) =>
     e instanceof ManifestError && e.code === 'DUPLICATE_SOURCE_ID');
 });
+
+test('loadManifest reports structured errors for missing and invalid JSON', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vdbi-manifest-'));
+  try {
+    await assert.rejects(() => loadManifest(dir), (e: unknown) =>
+      e instanceof ManifestError && e.code === 'MANIFEST_READ_FAILED');
+    await mkdir(join(dir, 'config'), { recursive: true });
+    await writeFile(join(dir, 'config', 'manifest.json'), '{not json', 'utf8');
+    await assert.rejects(() => loadManifest(dir), (e: unknown) =>
+      e instanceof ManifestError && e.code === 'MANIFEST_PARSE_FAILED');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('verifyLegacySource distinguishes missing files, size mismatch, and hash mismatch', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vdbi-source-'));
+  const targetDir = join(dir, 'docs', 'legacy');
+  const target = join(targetDir, 'sample.md');
+  try {
+    const missing = await verifyLegacySource(dir, validSource);
+    assert.equal(missing.ok, false);
+    assert.equal(missing.actualSha256, null);
+    assert.equal(missing.actualBytes, null);
+    assert.match(missing.reason ?? '', /^read_failed:/);
+
+    await mkdir(targetDir, { recursive: true });
+    await writeFile(target, 'abc', 'utf8');
+    const sizeMismatch = await verifyLegacySource(dir, { ...validSource, sizeBytes: 10 });
+    assert.equal(sizeMismatch.ok, false);
+    assert.equal(sizeMismatch.actualBytes, 3);
+    assert.match(sizeMismatch.reason ?? '', /^size_mismatch:/);
+
+    await writeFile(target, 'abc', 'utf8');
+    const hashMismatch = await verifyLegacySource(dir, { ...validSource, sizeBytes: 3 });
+    assert.equal(hashMismatch.ok, false);
+    assert.equal(hashMismatch.actualBytes, 3);
+    assert.match(hashMismatch.reason ?? '', /^hash_mismatch:/);
+
+    await writeFile(target, '', 'utf8');
+    const exact = await verifyLegacySource(dir, validSource);
+    assert.equal(exact.ok, true);
+    assert.equal(exact.actualBytes, 0);
+    assert.equal(exact.reason, null);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
