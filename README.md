@@ -21,3 +21,11 @@ The migrated document is kept strictly as historical source material. Its promot
 | `README.md` | Project purpose, layout, and command reference |
 | `CHANGELOG.md` | Versioned change history |
 
+## Commands
+
+Run from the repository root with Node.js 22 or newer.
+
+```bash
+# Verify archived legacy sources against config/manifest.json
+node scripts/verify-legacy.ts
+
