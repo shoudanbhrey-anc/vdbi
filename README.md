@@ -8,3 +8,16 @@ This repository started with a single promotional Markdown document at the root.
 
 The migrated document is kept strictly as historical source material. Its promotional links and claims are **not** endorsed, resolved, or published as active site content.
 
+## Directory layout
+
+| Path | Responsibility |
+| --- | --- |
+| `config/manifest.json` | Machine-readable manifest of directories and archived legacy sources with SHA-256 digests |
+| `src/` | Core manifest loading, path safety, and integrity verification logic |
+| `scripts/` | Executable maintenance and verification entry points |
+| `docs/legacy/` | Byte-identical archive of the original root Markdown document |
+| `docs/` | Project documentation and legacy archive |
+| `tests/` | Node.js built-in test runner suites |
+| `README.md` | Project purpose, layout, and command reference |
+| `CHANGELOG.md` | Versioned change history |
+
