@@ -39,3 +39,22 @@ export type ParsedDocument = {
 };
 
 export type ValidationSeverity = 'error' | 'warning';
+
+export type ValidationIssue = {
+  code: string;
+  severity: ValidationSeverity;
+  message: string;
+  sectionIndex: number | null;
+};
+
+export type ValidationReport = {
+  valid: boolean;
+  issues: ValidationIssue[];
+};
+
+export type ValidationContext = {
+  document: LoadedDocument;
+  metadata: DocumentMetadata;
+  sections: ContentSection[];
+};
+
