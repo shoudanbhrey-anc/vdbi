@@ -14,6 +14,13 @@
     "legacy": "docs/legacy",
     "tests": "tests"
   },
+  "pipeline": {
+    "sourceDirectory": "docs/legacy",
+    "allowedExtensions": [".md"],
+    "allowedEncodings": ["utf8"],
+    "maxDocumentBytes": 1000000,
+    "maxRenderedBodyChars": 200000
+  },
   "legacySources": [
     {
       "id": "legacy-amazon-guide-2026",
