@@ -29,6 +29,7 @@ export type Manifest = {
   schemaVersion: number;
   project: { name: string; description: string; version: string };
   directories: Record<string, string>;
+  pipeline: PipelineConfig;
   legacySources: LegacySource[];
 };
 
