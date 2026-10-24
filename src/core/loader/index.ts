@@ -40,3 +40,28 @@ function normalizeExtensionRequirement(source: LegacySource, allowedExtensions: 
     );
   }
 }
+
+function decodeContent(data: Buffer, encoding: string, sourceId: string): string {
+  const canonical = encoding.toLowerCase().replace('_', '-');
+  if (canonical === 'utf8' || canonical === 'utf-8') {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(data);
+    } catch (error) {
+      throw new PipelineError(
+        'DECODE_FAILED',
+        `Invalid UTF-8 byte sequence: ${(error as Error).message}`,
+        sourceId,
+      );
+    }
+  }
+  throw new PipelineError(
+    'UNSUPPORTED_ENCODING',
+    `Unsupported source encoding "${encoding}"`,
+    sourceId,
+  );
+}
+
+/**
+ * Loads a single manifest-declared source after verifying its integrity.
+ * Never trusts a raw file path: all paths are confined through resolveInside.
+ */
