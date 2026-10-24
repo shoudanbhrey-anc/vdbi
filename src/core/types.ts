@@ -58,3 +58,25 @@ export type ValidationContext = {
   sections: ContentSection[];
 };
 
+export type Validator = {
+  name: string;
+  validate(context: ValidationContext): ValidationIssue[];
+};
+
+export type RenderFormat = 'markdown' | 'text';
+
+export type RenderOptions = {
+  format?: RenderFormat;
+  redactLinks?: boolean;
+  includeMetadata?: boolean;
+  maxBodyChars?: number;
+};
+
+export type RenderedDocument = {
+  format: RenderFormat;
+  title: string;
+  body: string;
+  sectionCount: number;
+  redacted: boolean;
+};
+
