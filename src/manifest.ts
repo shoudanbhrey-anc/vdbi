@@ -163,6 +163,7 @@ export function validateManifest(input: unknown): Manifest {
       version: p.version as string,
     },
     directories: directories as Record<string, string>,
+    pipeline,
     legacySources: sources,
   };
 }
