@@ -168,6 +168,74 @@ export function validateManifest(input: unknown): Manifest {
   };
 }
 
+function validatePipelineConfig(input: unknown, directories: Record<string, string>): PipelineConfig {
+  if (input === undefined) {
+    return { ...DEFAULT_PIPELINE_CONFIG };
+  }
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new ManifestError('INVALID_PIPELINE', 'Manifest pipeline must be an object');
+  }
+  const p = input as Record<string, unknown>;
+
+  const sourceDirectory = p.sourceDirectory === undefined
+    ? DEFAULT_PIPELINE_CONFIG.sourceDirectory
+    : p.sourceDirectory;
+  assertSafeRelativePath(sourceDirectory, 'pipeline.sourceDirectory');
+  const declaredDirs = new Set(Object.values(directories));
+  if (!declaredDirs.has(sourceDirectory as string)) {
+    throw new ManifestError(
+      'INVALID_PIPELINE',
+      `pipeline.sourceDirectory must be declared in directories: ${String(sourceDirectory)}`,
+    );
+  }
+
+  const allowedExtensions = p.allowedExtensions === undefined
+    ? [...DEFAULT_PIPELINE_CONFIG.allowedExtensions]
+    : p.allowedExtensions;
+  if (!Array.isArray(allowedExtensions) || allowedExtensions.length === 0) {
+    throw new ManifestError('INVALID_PIPELINE', 'pipeline.allowedExtensions must be a non-empty array');
+  }
+  for (const ext of allowedExtensions) {
+    if (typeof ext !== 'string' || !/^\.[a-z0-9]+$/.test(ext)) {
+      throw new ManifestError('INVALID_PIPELINE', `Invalid file extension in pipeline.allowedExtensions: ${String(ext)}`);
+    }
+  }
+
+  const allowedEncodings = p.allowedEncodings === undefined
+    ? [...DEFAULT_PIPELINE_CONFIG.allowedEncodings]
+    : p.allowedEncodings;
+  if (!Array.isArray(allowedEncodings) || allowedEncodings.length === 0) {
+    throw new ManifestError('INVALID_PIPELINE', 'pipeline.allowedEncodings must be a non-empty array');
+  }
+  for (const enc of allowedEncodings) {
+    if (typeof enc !== 'string' || !/^[a-z0-9_-]+$/i.test(enc)) {
+      throw new ManifestError('INVALID_PIPELINE', `Invalid encoding in pipeline.allowedEncodings: ${String(enc)}`);
+    }
+  }
+
+  const maxDocumentBytes = p.maxDocumentBytes === undefined
+    ? DEFAULT_PIPELINE_CONFIG.maxDocumentBytes
+    : p.maxDocumentBytes;
+  if (typeof maxDocumentBytes !== 'number' || !Number.isSafeInteger(maxDocumentBytes) || maxDocumentBytes < 1) {
+    throw new ManifestError('INVALID_PIPELINE', 'pipeline.maxDocumentBytes must be a positive safe integer');
+  }
+
+  const maxRenderedBodyChars = p.maxRenderedBodyChars === undefined
+    ? DEFAULT_PIPELINE_CONFIG.maxRenderedBodyChars
+    : p.maxRenderedBodyChars;
+  if (typeof maxRenderedBodyChars !== 'number' || !Number.isSafeInteger(maxRenderedBodyChars) || maxRenderedBodyChars < 1) {
+    throw new ManifestError('INVALID_PIPELINE', 'pipeline.maxRenderedBodyChars must be a positive safe integer');
+  }
+
+  return {
+    sourceDirectory: sourceDirectory as string,
+    allowedExtensions: allowedExtensions as string[],
+    allowedEncodings: allowedEncodings as string[],
+    maxDocumentBytes,
+    maxRenderedBodyChars,
+  };
+}
+
 export async function loadManifest(root: string = getProjectRoot()): Promise<Manifest> {
   const manifestPath = resolveInside(root, MANIFEST_FILENAME);
   let raw: string;
