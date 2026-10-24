@@ -17,6 +17,14 @@ export type LegacySource = {
   note: string;
 };
 
+export type PipelineConfig = {
+  sourceDirectory: string;
+  allowedExtensions: string[];
+  allowedEncodings: string[];
+  maxDocumentBytes: number;
+  maxRenderedBodyChars: number;
+};
+
 export type Manifest = {
   schemaVersion: number;
   project: { name: string; description: string; version: string };
