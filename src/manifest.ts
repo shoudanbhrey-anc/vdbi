@@ -109,6 +109,7 @@ export function validateManifest(input: unknown): Manifest {
   for (const [key, value] of Object.entries(directories as Record<string, unknown>)) {
     assertSafeRelativePath(value, `directories.${key}`);
   }
+  const pipeline = validatePipelineConfig(data.pipeline, directories as Record<string, string>);
   if (!Array.isArray(data.legacySources)) {
     throw new ManifestError('INVALID_SOURCES', 'Manifest legacySources must be an array');
   }
