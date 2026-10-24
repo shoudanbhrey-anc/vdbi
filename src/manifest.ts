@@ -33,6 +33,14 @@ export type Manifest = {
   legacySources: LegacySource[];
 };
 
+export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
+  sourceDirectory: 'docs/legacy',
+  allowedExtensions: ['.md'],
+  allowedEncodings: ['utf8'],
+  maxDocumentBytes: 1_000_000,
+  maxRenderedBodyChars: 200_000,
+};
+
 export class ManifestError extends Error {
   readonly code: string;
   constructor(code: string, message: string) {
