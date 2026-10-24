@@ -80,3 +80,24 @@ export type RenderedDocument = {
   redacted: boolean;
 };
 
+export type PipelineOptions = {
+  root?: string;
+  validators?: Validator[];
+  render?: RenderOptions;
+};
+
+export type PipelineResult = {
+  id: string;
+  path: string;
+  document: LoadedDocument;
+  metadata: DocumentMetadata;
+  sections: ContentSection[];
+  report: ValidationReport;
+  rendered: RenderedDocument;
+};
+
+export type PipelineBatchResult = {
+  results: PipelineResult[];
+  failures: { id: string; path: string; code: string; message: string }[];
+  report: ValidationReport;
+};
