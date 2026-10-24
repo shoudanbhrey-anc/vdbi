@@ -10,3 +10,14 @@ export type PipelineErrorCode =
   | 'RENDER_LIMIT_EXCEEDED'
   | 'PIPELINE_FAILED';
 
+export class PipelineError extends Error {
+  readonly code: PipelineErrorCode;
+  readonly sourceId?: string;
+
+  constructor(code: PipelineErrorCode, message: string, sourceId?: string) {
+    super(message);
+    this.name = 'PipelineError';
+    this.code = code;
+    this.sourceId = sourceId;
+  }
+}
