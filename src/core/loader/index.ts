@@ -154,3 +154,56 @@ export async function discoverSourcePaths(root: string, manifest: Manifest): Pro
  * Loads every source declared in the manifest, cross-checked against the
  * manifest-driven directory discovery so that undeclared or missing files fail loudly.
  */
+export async function loadManifestDocuments(
+  root: string,
+  manifest: Manifest,
+  options: LoadOptions = {},
+): Promise<LoadBatchResult> {
+  const discovered = await discoverSourcePaths(root, manifest);
+  const discoveredSet = new Set(discovered);
+  const declaredByPath = new Map<string, LegacySource>();
+  for (const source of manifest.legacySources) {
+    declaredByPath.set(source.path, source);
+  }
+
+  const failures: LoadFailure[] = [];
+  for (const path of discovered) {
+    if (!declaredByPath.has(path)) {
+      failures.push({
+        id: path,
+        path,
+        code: 'OUTSIDE_LEGACY_DIRECTORY',
+        message: `Discovered file is not declared in manifest.legacySources: ${path}`,
+      });
+    }
+  }
+  for (const source of manifest.legacySources) {
+    if (!discoveredSet.has(source.path)) {
+      failures.push({
+        id: source.id,
+        path: source.path,
+        code: 'INTEGRITY_FAILED',
+        message: `Declared source missing from ${manifest.pipeline.sourceDirectory}: ${source.path}`,
+      });
+    }
+  }
+  if (failures.length > 0) {
+    return { documents: [], failures };
+  }
+
+  const documents: LoadedDocument[] = [];
+  for (const source of manifest.legacySources) {
+    try {
+      documents.push(await loadDocument(root, source, { ...options, config: manifest.pipeline }));
+    } catch (error) {
+      const err = error as PipelineError;
+      failures.push({
+        id: source.id,
+        path: source.path,
+        code: err.code ?? 'PIPELINE_FAILED',
+        message: err.message,
+      });
+    }
+  }
+  return { documents, failures };
+}
