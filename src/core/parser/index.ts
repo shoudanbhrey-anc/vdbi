@@ -56,3 +56,14 @@ export function parseFrontmatter(content: string, sourceId?: string): Frontmatte
   }
   throw new PipelineError('INVALID_FRONTMATTER', 'Unterminated frontmatter block', sourceId);
 }
+
+export function countLinks(text: string): number {
+  const links = new Set<string>();
+  for (const match of text.matchAll(MARKDOWN_LINK)) {
+    links.add(match[1].trim());
+  }
+  for (const match of text.matchAll(BARE_URL)) {
+    links.add(match[0].replace(/[.,;!?]+$/, ''));
+  }
+  return links.size;
+}
