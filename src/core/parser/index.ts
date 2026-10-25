@@ -80,3 +80,25 @@ export function extractTitle(body: string, frontmatter: Record<string, string>):
   }
   return null;
 }
+
+/**
+ * Produces document metadata and the body section without frontmatter.
+ */
+export function parseDocument(content: string, sourceId?: string): ParsedDocument {
+  const { data, body, lineCount } = parseFrontmatter(content, sourceId);
+  const bodyLines = body.split(/\r?\n/);
+  const headingCount = bodyLines.reduce((count, line) => (HEADING.test(line) ? count + 1 : count), 0);
+  const updatedAt = data.updatedAt ?? UPDATED_AT.exec(body)?.[1] ?? null;
+  const tags = data.tags
+    ? data.tags.split(/[,;|]/).map((tag) => tag.trim()).filter((tag) => tag.length > 0)
+    : [];
+  const metadata: DocumentMetadata = {
+    title: extractTitle(body, data),
+    updatedAt,
+    tags,
+    frontmatter: data,
+    linkCount: countLinks(body),
+    headingCount,
+  };
+  return { metadata, body, frontmatterLines: lineCount };
+}
