@@ -125,3 +125,32 @@ export async function loadDocument(
  * Discovers candidate source files inside the manifest-declared source directory.
  * Directory contents are limited to a flat listing of safe relative paths.
  */
+export async function discoverSourcePaths(root: string, manifest: Manifest): Promise<string[]> {
+  const dir = manifest.pipeline.sourceDirectory;
+  const base = resolveInside(root, dir);
+  let entries: { name: string; isFile: boolean }[];
+  try {
+    entries = await readdir(base, { withFileTypes: true });
+  } catch (error) {
+    throw new PipelineError(
+      'NO_SOURCES',
+      `Unable to read source directory "${dir}": ${(error as Error).message}`,
+    );
+  }
+  const allowed = manifest.pipeline.allowedExtensions;
+  const paths: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !allowed.includes(extname(entry.name).toLowerCase())) {
+      continue;
+    }
+    const relativePath = posix.join(dir, entry.name);
+    resolveInside(root, relativePath);
+    paths.push(relativePath);
+  }
+  return paths.sort();
+}
+
+/**
+ * Loads every source declared in the manifest, cross-checked against the
+ * manifest-driven directory discovery so that undeclared or missing files fail loudly.
+ */
