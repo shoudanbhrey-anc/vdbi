@@ -67,3 +67,16 @@ export function countLinks(text: string): number {
   }
   return links.size;
 }
+
+export function extractTitle(body: string, frontmatter: Record<string, string>): string | null {
+  if (frontmatter.title) {
+    return frontmatter.title;
+  }
+  for (const line of body.split(/\r?\n/)) {
+    const match = HEADING.exec(line);
+    if (match) {
+      return line.slice(match[1].length).trim().replace(/#+\s*$/, '') || null;
+    }
+  }
+  return null;
+}
