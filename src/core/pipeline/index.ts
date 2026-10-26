@@ -82,3 +82,44 @@ export async function processSource(
  * Per-source load and stage failures are collected without aborting the batch,
  * while manifest/discovery errors propagate as PipelineError.
  */
+export async function runPipeline(options: PipelineOptions = {}): Promise<PipelineBatchResult> {
+  const { root, manifest } = await prepareManifest(options);
+  const validators = options.validators ?? defaultValidators;
+  const batch = await loadManifestDocuments(root, manifest);
+  const results: PipelineResult[] = [];
+  const failures: PipelineBatchResult['failures'] = [...batch.failures];
+  const reports: ValidationReport[] = [];
+
+  for (const document of batch.documents) {
+    try {
+      const result = transform(document, validators, options);
+      results.push(result);
+      reports.push(result.report);
+      if (!result.report.valid) {
+        failures.push({
+          id: result.id,
+          path: result.path,
+          code: 'INTEGRITY_FAILED',
+          message: result.report.issues
+            .filter((issue: ValidationIssue) => issue.severity === 'error')
+            .map((issue) => issue.code)
+            .join(', '),
+        });
+      }
+    } catch (error) {
+      const err = error as PipelineError;
+      failures.push({
+        id: document.id,
+        path: document.path,
+        code: err.code ?? 'PIPELINE_FAILED',
+        message: err.message,
+      });
+    }
+  }
+
+  return {
+    results,
+    failures,
+    report: mergeValidationReports(...reports),
+  };
+}
