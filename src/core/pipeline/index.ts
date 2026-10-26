@@ -123,3 +123,20 @@ export async function runPipeline(options: PipelineOptions = {}): Promise<Pipeli
     report: mergeValidationReports(...reports),
   };
 }
+
+export function formatPipelineResult(result: PipelineResult): string {
+  return [
+    `ID          ${result.id}`,
+    `Path        ${result.path}`,
+    `Title       ${result.metadata.title ?? '(none)'}`,
+    `Sections    ${result.sections.length}`,
+    `Links       ${result.metadata.linkCount}`,
+    `Valid       ${result.report.valid}`,
+    `Redacted    ${result.rendered.redacted}`,
+    `Rendered    ${result.rendered.body.length} chars`,
+    `Issues      ${result.report.issues.map((issue) => `${issue.severity}:${issue.code}`).join(', ') || 'none'}`,
+  ].join('\n');
+}
+
+export { createValidationReport, defaultValidators, redactUrls } from '../validator/index.ts';
+export type { PipelineErrorCode, PipelineError } from '../errors.ts';
