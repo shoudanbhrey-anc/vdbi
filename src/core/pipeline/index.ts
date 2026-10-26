@@ -65,3 +65,20 @@ function transform(
     rendered,
   };
 }
+
+/** Runs the full load -> parse -> tokenize -> validate -> render pipeline for one source. */
+export async function processSource(
+  root: string,
+  manifest: Manifest,
+  source: LegacySource,
+  options: PipelineOptions = {},
+): Promise<PipelineResult> {
+  const document = await loadDocument(root, source, { config: manifest.pipeline });
+  return transform(document, options.validators ?? defaultValidators, options);
+}
+
+/**
+ * Runs the pipeline across all manifest-declared sources.
+ * Per-source load and stage failures are collected without aborting the batch,
+ * while manifest/discovery errors propagate as PipelineError.
+ */
