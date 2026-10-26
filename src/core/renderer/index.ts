@@ -25,3 +25,34 @@ function sanitizeLine(line: string, redactLinks: boolean): string {
   }
   return text;
 }
+
+function renderMarkdown(input: RenderInput, redactLinks: boolean, maxChars: number): RenderedDocument {
+  const { metadata, sections, options } = input;
+  const parts: string[] = [];
+  if (options?.includeMetadata) {
+    parts.push(`# ${input.title}`);
+    if (metadata.updatedAt) {
+      parts.push(`Updated: ${metadata.updatedAt}`);
+    }
+    parts.push('');
+  }
+  for (const section of sections) {
+    const rendered = section.lines.map((line) => sanitizeLine(line, redactLinks)).join('\n');
+    if (rendered.trim() === '') continue;
+    parts.push(rendered);
+  }
+  let body = parts.join('\n\n').trim();
+  if (body.length > maxChars) {
+    throw new PipelineError(
+      'RENDER_LIMIT_EXCEEDED',
+      `Rendered body exceeds maxRenderedBodyChars: ${body.length} > ${maxChars}`,
+    );
+  }
+  return {
+    format: 'markdown',
+    title: input.title,
+    body,
+    sectionCount: sections.length,
+    redacted: redactLinks,
+  };
+}
