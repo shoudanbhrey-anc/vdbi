@@ -89,3 +89,21 @@ function renderText(input: RenderInput, redactLinks: boolean, maxChars: number):
     redacted: redactLinks,
   };
 }
+
+/**
+ * Renders tokenized sections into a neutral, non-publishable representation.
+ * By default all URLs and raw HTML tags are redacted/stripped.
+ */
+export function renderDocument(input: RenderInput): RenderedDocument {
+  const options = input.options ?? {};
+  const format = options.format ?? 'markdown';
+  const redactLinks = options.redactLinks !== false;
+  const maxChars = options.maxBodyChars ?? 200_000;
+  if (!Number.isSafeInteger(maxChars) || maxChars < 1) {
+    throw new PipelineError('INVALID_SECTION_BOUNDS', `Invalid maxBodyChars: ${String(maxChars)}`);
+  }
+  if (format === 'text') {
+    return renderText(input, redactLinks, maxChars);
+  }
+  return renderMarkdown(input, redactLinks, maxChars);
+}
