@@ -56,3 +56,36 @@ function renderMarkdown(input: RenderInput, redactLinks: boolean, maxChars: numb
     redacted: redactLinks,
   };
 }
+
+function renderText(input: RenderInput, redactLinks: boolean, maxChars: number): RenderedDocument {
+  const { sections, options } = input;
+  const parts: string[] = [];
+  if (options?.includeMetadata) {
+    parts.push(input.title);
+    if (input.metadata.updatedAt) {
+      parts.push(`Updated: ${input.metadata.updatedAt}`);
+    }
+  }
+  for (const section of sections) {
+    const lines = section.lines
+      .map((line) => sanitizeLine(line, redactLinks).replace(/^ {0,3}#{1,6}\s+/, ''))
+      .filter((line) => line.trim() !== '');
+    if (lines.length > 0) {
+      parts.push(lines.join('\n'));
+    }
+  }
+  let body = parts.join('\n\n').trim();
+  if (body.length > maxChars) {
+    throw new PipelineError(
+      'RENDER_LIMIT_EXCEEDED',
+      `Rendered body exceeds maxRenderedBodyChars: ${body.length} > ${maxChars}`,
+    );
+  }
+  return {
+    format: 'text',
+    title: input.title,
+    body,
+    sectionCount: sections.length,
+    redacted: redactLinks,
+  };
+}
