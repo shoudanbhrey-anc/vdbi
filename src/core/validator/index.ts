@@ -58,3 +58,7 @@ export const integrityPolicyValidator: Validator = {
     return issues;
   },
 };
+
+export const defaultValidators: Validator[] = [integrityPolicyValidator];
+
+export type { Validator } from '../types.ts';
