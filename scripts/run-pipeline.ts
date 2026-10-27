@@ -2,7 +2,6 @@
 import { runCommand, type CommandContext } from '../src/cli/runner.ts';
 import { createDiagnostic, type Diagnostic } from '../src/errors/exitCodes/index.ts';
 import { formatPipelineResult, runPipeline } from '../src/core/pipeline/index.ts';
-import { ManifestError } from '../src/manifest.ts';
 
 async function main(): Promise<number> {
   try {
