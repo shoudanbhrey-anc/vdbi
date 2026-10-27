@@ -3,9 +3,13 @@ import { runCommand, type CommandContext } from '../src/cli/runner.ts';
 import { createDiagnostic, type Diagnostic } from '../src/errors/exitCodes/index.ts';
 import { formatPipelineResult, runPipeline } from '../src/core/pipeline/index.ts';
 
-async function main(): Promise<number> {
-  try {
-    const batch = await runPipeline();
+const HELP = 'Run the full load, parse, tokenize, validate, and render pipeline over manifest sources.';
+
+async function pipeline(context: CommandContext): Promise<Diagnostic[]> {
+  const batch = await runPipeline({ root: context.root });
+  const diagnostics: Diagnostic[] = [];
+
+  if (!context.json) {
     for (const result of batch.results) {
       console.log(formatPipelineResult(result));
     }
