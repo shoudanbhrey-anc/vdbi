@@ -42,4 +42,4 @@ async function pipeline(context: CommandContext): Promise<Diagnostic[]> {
   return diagnostics;
 }
 
-process.exitCode = await main();
+await runCommand('run-pipeline', pipeline, { helpText: HELP });
