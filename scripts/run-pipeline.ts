@@ -11,14 +11,7 @@ async function pipeline(context: CommandContext): Promise<Diagnostic[]> {
 
   if (!context.json) {
     for (const result of batch.results) {
-      console.log(formatPipelineResult(result));
-    }
-    for (const failure of batch.failures) {
-      console.error(`FAIL ${failure.id} (${failure.path}) [${failure.code}]: ${failure.message}`);
-    }
-    if (batch.results.length === 0) {
-      console.error('No manifest-declared sources were processed.');
-      return 1;
+      process.stdout.write(`${formatPipelineResult(result)}\n`);
     }
     return batch.failures.some((failure) => failure.code === 'INTEGRITY_FAILED') ? 1 : 0;
   } catch (error) {
