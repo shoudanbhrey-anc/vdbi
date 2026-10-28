@@ -25,7 +25,6 @@ async function pipeline(context: CommandContext): Promise<Diagnostic[]> {
         path: result.path,
       });
     }
-    return 1;
   }
 }
 
