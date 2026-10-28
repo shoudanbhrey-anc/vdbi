@@ -26,6 +26,20 @@ async function pipeline(context: CommandContext): Promise<Diagnostic[]> {
       });
     }
   }
+
+  for (const failure of batch.failures) {
+    diagnostics.push(createDiagnostic('validation', failure.code, `FAIL ${failure.id} (${failure.path}) [${failure.code}]: ${failure.message}`, {
+      command: context.name,
+      sourceId: failure.id,
+      path: failure.path,
+    }));
+  }
+  if (batch.results.length === 0) {
+    diagnostics.push(createDiagnostic('validation', 'NO_SOURCES', 'No manifest-declared sources were processed', {
+      command: context.name,
+    }));
+  }
+  return diagnostics;
 }
 
 process.exitCode = await main();
