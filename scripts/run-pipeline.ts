@@ -13,12 +13,17 @@ async function pipeline(context: CommandContext): Promise<Diagnostic[]> {
     for (const result of batch.results) {
       process.stdout.write(`${formatPipelineResult(result)}\n`);
     }
-    return batch.failures.some((failure) => failure.code === 'INTEGRITY_FAILED') ? 1 : 0;
-  } catch (error) {
-    if (error instanceof ManifestError) {
-      console.error(`Manifest error [${error.code}]: ${error.message}`);
-    } else {
-      console.error(`Pipeline error: ${(error as Error).message}`);
+  } else {
+    for (const result of batch.results) {
+      diagnostics.push({
+        category: 'internal',
+        code: 'SOURCE_PROCESSED',
+        message: `${result.id}: ${result.sections.length} sections, valid=${result.report.valid}`,
+        severity: 'info',
+        command: context.name,
+        sourceId: result.id,
+        path: result.path,
+      });
     }
     return 1;
   }
