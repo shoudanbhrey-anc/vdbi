@@ -23,3 +23,17 @@ export function spawnNode(args: string[], cwd: string): Promise<ChildOutcome> {
     child.on('close', (code, signal) => resolvePromise({ code, signal, stdout, stderr }));
   });
 }
+
+async function discoverTestFiles(root: string): Promise<string[]> {
+  const testsDir = resolveInside(root, 'tests');
+  let names: string[];
+  try {
+    names = await readdir(testsDir, { withFileTypes: true }).then((entries) =>
+      entries.filter((entry) => entry.isFile() && entry.name.endsWith('.test.ts')).map((entry) => entry.name),
+    );
+  } catch (error) {
+    const err = error as NodeJS.ErrnoException;
+    throw Object.assign(new Error(`Unable to read tests directory: ${err.message}`), { code: err.code });
+  }
+  return names.sort().map((name) => resolve(testsDir, name));
+}
