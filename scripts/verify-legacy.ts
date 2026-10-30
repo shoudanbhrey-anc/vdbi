@@ -29,7 +29,11 @@ async function verifyLegacy(context: CommandContext): Promise<Diagnostic[]> {
         path: result.path,
       });
     } else {
-      console.error(`Unexpected error: ${(error as Error).message}`);
+      diagnostics.push(createDiagnostic('validation', 'INTEGRITY_FAILED', `FAIL ${result.id} (${result.path}): ${result.reason}`, {
+        command: context.name,
+        sourceId: result.id,
+        path: result.path,
+      }));
     }
     return 1;
   }
