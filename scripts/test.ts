@@ -37,3 +37,57 @@ async function discoverTestFiles(root: string): Promise<string[]> {
   }
   return names.sort().map((name) => resolve(testsDir, name));
 }
+
+async function test(context: CommandContext): Promise<Diagnostic[]> {
+  const files = await discoverTestFiles(context.root);
+  if (files.length === 0) {
+    return [createDiagnostic('validation', 'NO_TESTS', 'No tests/*.test.ts files found', {
+      command: context.name,
+      path: 'tests',
+    })];
+  }
+
+  const outcome = await spawnNode(['--test', ...files], context.root);
+  const diagnostics: Diagnostic[] = [];
+
+  if (outcome.code === null || outcome.signal !== null) {
+    diagnostics.push(createDiagnostic(
+      'internal',
+      'TEST_RUNNER_TERMINATED',
+      `Test runner terminated unexpectedly (signal=${outcome.signal ?? 'unknown'})`,
+      { command: context.name },
+    ));
+  } else if (outcome.code === EXIT_CODES.SUCCESS) {
+    diagnostics.push({
+      category: 'internal',
+      code: 'TESTS_PASSED',
+      message: `${files.length} test file(s) passed`,
+      severity: 'info',
+      command: context.name,
+    });
+  } else {
+    const category = outcome.code === EXIT_CODES.IO_FAILED ? 'io' : 'validation';
+    diagnostics.push(createDiagnostic(
+      category,
+      'TEST_FAILED',
+      `Test runner exited with code ${outcome.code}`,
+      { command: context.name },
+    ));
+  }
+
+  if (!context.json) {
+    if (outcome.stdout.trim() !== '') {
+      process.stdout.write(outcome.stdout);
+    }
+    if (outcome.stderr.trim() !== '') {
+      for (const line of outcome.stderr.trim().split('\n')) {
+        if (line.trim() !== '') {
+          process.stderr.write(`TEST  ${line}\n`);
+        }
+      }
+    }
+  }
+  return diagnostics;
+}
+
+await runCommand('test', test, { helpText: HELP });
