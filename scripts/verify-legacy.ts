@@ -36,6 +36,7 @@ async function verifyLegacy(context: CommandContext): Promise<Diagnostic[]> {
       }));
     }
   }
+  return diagnostics;
 }
 
 process.exitCode = await main();
