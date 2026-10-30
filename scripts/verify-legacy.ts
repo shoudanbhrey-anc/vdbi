@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { getProjectRoot, ManifestError, verifyAllLegacySources } from '../src/manifest.ts';
+import { runCommand, type CommandContext } from '../src/cli/runner.ts';
+import { createDiagnostic, type Diagnostic } from '../src/errors/exitCodes/index.ts';
+import { verifyAllLegacySources } from '../src/manifest.ts';
 
 async function main(): Promise<number> {
   try {
