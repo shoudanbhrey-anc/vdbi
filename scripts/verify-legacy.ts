@@ -3,27 +3,31 @@ import { runCommand, type CommandContext } from '../src/cli/runner.ts';
 import { createDiagnostic, type Diagnostic } from '../src/errors/exitCodes/index.ts';
 import { verifyAllLegacySources } from '../src/manifest.ts';
 
-async function main(): Promise<number> {
-  try {
-    const root = getProjectRoot();
-    const results = await verifyAllLegacySources(root);
-    if (results.length === 0) {
-      console.error('No legacy sources declared in config/manifest.json');
-      return 1;
-    }
-    let failed = false;
-    for (const result of results) {
-      if (result.ok) {
-        console.log(`OK   ${result.id} (${result.path}, ${result.actualBytes} bytes, sha256=${result.actualSha256})`);
-      } else {
-        failed = true;
-        console.error(`FAIL ${result.id} (${result.path}): ${result.reason}`);
-      }
-    }
-    return failed ? 1 : 0;
-  } catch (error) {
-    if (error instanceof ManifestError) {
-      console.error(`Manifest error [${error.code}]: ${error.message}`);
+const HELP = 'Verify archived legacy sources against config/manifest.json integrity digests.';
+
+async function verifyLegacy(context: CommandContext): Promise<Diagnostic[]> {
+  const results = await verifyAllLegacySources(context.root);
+  const diagnostics: Diagnostic[] = [];
+
+  if (results.length === 0) {
+    diagnostics.push(createDiagnostic('validation', 'NO_SOURCES', 'No legacy sources declared in config/manifest.json', {
+      command: context.name,
+      path: 'config/manifest.json',
+    }));
+    return diagnostics;
+  }
+
+  for (const result of results) {
+    if (result.ok) {
+      diagnostics.push({
+        category: 'internal',
+        code: 'SOURCE_OK',
+        message: `OK   ${result.id} (${result.path}, ${result.actualBytes} bytes, sha256=${result.actualSha256})`,
+        severity: 'info',
+        command: context.name,
+        sourceId: result.id,
+        path: result.path,
+      });
     } else {
       console.error(`Unexpected error: ${(error as Error).message}`);
     }
