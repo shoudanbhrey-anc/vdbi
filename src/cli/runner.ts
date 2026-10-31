@@ -132,3 +132,9 @@ export function diagnosticFromError(
     ...extra,
   });
 }
+
+/**
+ * Shared entrypoint contract for all vdbi CLI commands.
+ * Parses options, captures diagnostics, maps thrown errors to stable exit codes,
+ * emits either human-readable lines or a single JSON result document.
+ */
