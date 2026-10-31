@@ -30,3 +30,30 @@ export type CommandResult = {
   diagnostics: Diagnostic[];
 };
 
+export function exitCodeForCategory(category: DiagnosticCategory): ExitCode {
+  switch (category) {
+    case 'validation':
+      return EXIT_CODES.VALIDATION_FAILED;
+    case 'io':
+      return EXIT_CODES.IO_FAILED;
+    case 'usage':
+      return EXIT_CODES.USAGE_ERROR;
+    case 'internal':
+      return EXIT_CODES.INTERNAL_ERROR;
+  }
+}
+
+export function categoryForExitCode(exitCode: number): DiagnosticCategory {
+  switch (exitCode) {
+    case EXIT_CODES.VALIDATION_FAILED:
+      return 'validation';
+    case EXIT_CODES.IO_FAILED:
+      return 'io';
+    case EXIT_CODES.USAGE_ERROR:
+      return 'usage';
+    default:
+      return 'internal';
+  }
+}
+
+/** Maps thrown errors to the diagnostic category used for exit code selection. */
