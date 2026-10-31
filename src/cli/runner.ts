@@ -41,3 +41,63 @@ export type CommandHandler = (
   context: CommandContext,
 ) => Promise<void | Diagnostic[]> | void | Diagnostic[];
 
+export type RunCommandOptions = {
+  argv?: string[];
+  root?: string;
+  helpText?: string;
+  setProcessExitCode?: boolean;
+  write?: (chunk: string, stream: 'stdout' | 'stderr') => void;
+};
+
+export const CliUsageError = CommandUsageError;
+export { CommandUsageError };
+
+const CATEGORY_PRECEDENCE: DiagnosticCategory[] = ['usage', 'internal', 'io', 'validation'];
+
+/** Resolves the exit code from all recorded diagnostics; warnings never fail a command. */
+export function exitCodeForDiagnostics(diagnostics: Diagnostic[]): ExitCode {
+  const errorCategories = new Set(
+    diagnostics.filter((d) => d.severity === 'error').map((d) => d.category),
+  );
+  for (const category of CATEGORY_PRECEDENCE) {
+    if (errorCategories.has(category)) {
+      return exitCodeForCategory(category);
+    }
+  }
+  return EXIT_CODES.SUCCESS;
+}
+
+export function parseCliOptions(argv: string[], defaultRoot: string): ParsedCliOptions {
+  const options: ParsedCliOptions = {
+    json: false,
+    help: false,
+    root: defaultRoot,
+    args: [],
+  };
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--json') {
+      options.json = true;
+    } else if (arg === '--help' || arg === '-h') {
+      options.help = true;
+    } else if (arg === '--root') {
+      const value = argv[i + 1];
+      if (value === undefined || value.trim() === '' || value.startsWith('-')) {
+        throw new CliUsageError('--root requires a non-empty directory path');
+      }
+      options.root = value;
+      i += 1;
+    } else if (arg.startsWith('--root=')) {
+      const value = arg.slice('--root='.length);
+      if (value.trim() === '') {
+        throw new CliUsageError('--root requires a non-empty directory path');
+      }
+      options.root = value;
+    } else if (arg.startsWith('-')) {
+      throw new CliUsageError(`Unknown option: ${arg}`);
+    } else {
+      options.args.push(arg);
+    }
+  }
+  return options;
+}
