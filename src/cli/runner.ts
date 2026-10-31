@@ -138,3 +138,82 @@ export function diagnosticFromError(
  * Parses options, captures diagnostics, maps thrown errors to stable exit codes,
  * emits either human-readable lines or a single JSON result document.
  */
+export async function runCommand(
+  name: CommandName,
+  handler: CommandHandler,
+  options: RunCommandOptions = {},
+): Promise<CommandResult> {
+  const write = options.write ?? ((chunk, stream) => {
+    if (stream === 'stderr') {
+      process.stderr.write(chunk);
+    } else {
+      process.stdout.write(chunk);
+    }
+  });
+  const setExitCode = options.setProcessExitCode !== false;
+  const diagnostics: Diagnostic[] = [];
+
+  const context: CommandContext = {
+    name,
+    root: options.root ?? getProjectRoot(),
+    json: false,
+    args: [],
+    report(diagnostic) {
+      diagnostics.push(diagnostic);
+      if (!context.json) {
+        const stream = diagnostic.severity === 'error' ? 'stderr' : 'stdout';
+        write(`${formatDiagnostic(diagnostic)}\n`, stream);
+      }
+    },
+    info(message, code = 'INFO') {
+      context.report({
+        category: 'internal',
+        code,
+        message,
+        severity: 'info',
+        command: name,
+      });
+    },
+  };
+
+  let exitCode: ExitCode = EXIT_CODES.SUCCESS;
+  try {
+    const parsed = parseCliOptions(options.argv ?? process.argv.slice(2), context.root);
+    context.json = parsed.json;
+    context.root = parsed.root;
+    context.args = parsed.args;
+
+    if (parsed.help) {
+      context.info(usageText(name, options.helpText ?? `Run the ${name} command.`), 'HELP');
+    } else {
+      const returned = await handler(context);
+      if (Array.isArray(returned)) {
+        for (const diagnostic of returned) {
+          context.report(diagnostic);
+        }
+      }
+      exitCode = exitCodeForDiagnostics(diagnostics);
+    }
+  } catch (error) {
+    context.report(diagnosticFromError(error, name));
+    exitCode = exitCodeForDiagnostics(diagnostics);
+  }
+
+  const result: CommandResult = { command: name, exitCode, ok: exitCode === EXIT_CODES.SUCCESS, diagnostics };
+  if (context.json) {
+    write(`${formatCommandResult(result, true)}\n`, 'stdout');
+  } else if (diagnostics.length === 0) {
+    write(`${formatCommandResult(result)}\n`, 'stdout');
+  }
+  if (setExitCode) {
+    process.exitCode = exitCode;
+  }
+  return result;
+}
+
+/** Converts a known or unexpected child-process exit status to a category. */
+export function categoryForProcessExit(exitCode: number | null): DiagnosticCategory {
+  if (exitCode === null) return 'internal';
+  if (exitCode === EXIT_CODES.SUCCESS) return 'internal';
+  return categoryForExitCode(exitCode);
+}
