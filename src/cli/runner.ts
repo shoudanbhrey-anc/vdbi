@@ -101,3 +101,34 @@ export function parseCliOptions(argv: string[], defaultRoot: string): ParsedCliO
   }
   return options;
 }
+
+export function usageText(name: CommandName, helpText: string): string {
+  return [
+    `Usage: node scripts/${name}.ts [options]`,
+    '',
+    helpText,
+    '',
+    'Options:',
+    '  --json          Emit a single structured JSON result document',
+    '  --root <dir>    Run against an alternate project root',
+    '  -h, --help      Show this help text',
+    '',
+    EXIT_CODE_HELP,
+  ].join('\n');
+}
+
+export function diagnosticFromError(
+  error: unknown,
+  name: CommandName,
+  extra: Partial<Omit<Diagnostic, 'category' | 'code' | 'message'>> = {},
+): Diagnostic {
+  // ManifestError and PipelineError carry domain codes that classifyError understands.
+  void ManifestError;
+  void PipelineError;
+  const category = classifyError(error);
+  const message = error instanceof Error ? error.message : String(error);
+  return createDiagnostic(category, diagnosticCode(error, category), message, {
+    command: name,
+    ...extra,
+  });
+}
