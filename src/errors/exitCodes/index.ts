@@ -93,3 +93,29 @@ export class CommandUsageError extends Error {
   }
 }
 
+export function diagnosticCode(error: unknown, category: DiagnosticCategory): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code: unknown }).code;
+    if (typeof code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(code)) {
+      return code;
+    }
+  }
+  return category === 'io' ? 'IO_ERROR' : category === 'usage' ? 'USAGE_ERROR'
+    : category === 'validation' ? 'VALIDATION_FAILED' : 'INTERNAL_ERROR';
+}
+
+export function createDiagnostic(
+  category: DiagnosticCategory,
+  code: string,
+  message: string,
+  extra: Partial<Omit<Diagnostic, 'category' | 'code' | 'message'>> = {},
+): Diagnostic {
+  return {
+    category,
+    code,
+    message,
+    severity: 'error',
+    ...extra,
+  };
+}
+
