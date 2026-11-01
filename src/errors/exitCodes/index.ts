@@ -57,3 +57,39 @@ export function categoryForExitCode(exitCode: number): DiagnosticCategory {
 }
 
 /** Maps thrown errors to the diagnostic category used for exit code selection. */
+export function classifyError(error: unknown): DiagnosticCategory {
+  if (error instanceof CommandUsageError) {
+    return 'usage';
+  }
+  const code = typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code: unknown }).code)
+    : '';
+  const message = error instanceof Error ? error.message : String(error);
+  if (code === 'ENOENT' || code === 'EACCES' || code === 'EPERM' || code === 'EISDIR'
+    || code === 'ENOTDIR' || code === 'EIO' || code === 'ENOSPC' || code === 'EROFS'
+    || code === 'EMFILE' || code === 'EAGAIN' || code === 'MANIFEST_READ_FAILED'
+    || /read_failed/i.test(message)) {
+    return 'io';
+  }
+  if (code.startsWith('INVALID_') || code.startsWith('UNSAFE_')
+    || code === 'PATH_ESCAPE' || code === 'UNSUPPORTED_SCHEMA'
+    || code === 'DUPLICATE_SOURCE_ID' || code === 'NO_SOURCES'
+    || code === 'INTEGRITY_FAILED' || code === 'INVALID_FRONTMATTER'
+    || code === 'INVALID_SECTION_BOUNDS' || code === 'UNSUPPORTED_ENCODING'
+    || code === 'UNSUPPORTED_EXTENSION' || code === 'DECODE_FAILED'
+    || code === 'RENDER_LIMIT_EXCEEDED' || code === 'TEST_FAILED'
+    || code === 'NO_TESTS' || code === 'USAGE_ERROR') {
+    return 'validation';
+  }
+  return 'internal';
+}
+
+export class CommandUsageError extends Error {
+  readonly code = 'USAGE_ERROR';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'CommandUsageError';
+  }
+}
+
