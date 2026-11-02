@@ -224,3 +224,62 @@ test('invalid options produce usage exit code 4 with structured diagnostics', as
   const badOut = await runScript('build.ts', ['--out', '--json']);
   assert.equal(badOut.code, EXIT_CODES.USAGE_ERROR);
 });
+
+test('validate and build report validation failure (1) on corrupted legacy sources', async () => {
+  const dir = await makeTempProject();
+  try {
+    await writeFile(join(dir, 'docs', 'legacy', 'sample.md'), 'tampered', 'utf8');
+    for (const cmd of ['validate.ts', 'verify-legacy.ts', 'build.ts']) {
+      const run = await runScript(cmd, ['--json', '--root', dir]);
+      assert.equal(run.code, EXIT_CODES.VALIDATION_FAILED, `${cmd}: ${run.stdout}`);
+      const parsed = JSON.parse(run.stdout);
+      assert.equal(parsed.exitCode, EXIT_CODES.VALIDATION_FAILED);
+      assert.equal(parsed.diagnostics.some((d: { code: string }) => d.code === 'INTEGRITY_FAILED'), true);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('missing manifest yields IO failure (2) across commands', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vdbi-cli-empty-'));
+  try {
+    for (const cmd of ['validate.ts', 'build.ts']) {
+      const run = await runScript(cmd, ['--json', '--root', dir]);
+      assert.equal(run.code, EXIT_CODES.IO_FAILED, `${cmd}: ${run.stdout}`);
+      const parsed = JSON.parse(run.stdout);
+      assert.equal(parsed.diagnostics[0].category, 'io');
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('build honors --out and reports IO failure when the output cannot be written', async () => {
+  const dir = await makeTempProject();
+  try {
+    const ok = await runScript('build.ts', ['--json', '--root', dir, '--out', 'out/artifact.json']);
+    assert.equal(ok.code, EXIT_CODES.SUCCESS, ok.stdout);
+    const built = JSON.parse(await readFile(join(dir, 'out', 'artifact.json'), 'utf8'));
+    assert.equal(built.documents.length, 1);
+
+    await writeFile(join(dir, 'out', 'artifact.json'), 'blocked', 'utf8');
+    await mkdir(join(dir, 'out', 'artifact.json', 'child'), { recursive: true }).catch(() => {});
+    const bad = await runScript('build.ts', ['--json', '--root', dir, '--out', 'out/artifact.json/child.json']);
+    assert.equal(bad.code, EXIT_CODES.IO_FAILED, bad.stdout);
+    assert.equal(JSON.parse(bad.stdout).diagnostics[0].category, 'io');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('test command reports validation failure when no test suites exist', async () => {
+  const dir = await makeTempProject();
+  try {
+    const run = await runScript('test.ts', ['--json', '--root', dir]);
+    assert.equal(run.code, EXIT_CODES.VALIDATION_FAILED, run.stdout);
+    assert.equal(JSON.parse(run.stdout).diagnostics[0].code, 'NO_TESTS');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
