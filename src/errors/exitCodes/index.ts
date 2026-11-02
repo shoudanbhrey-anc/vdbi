@@ -119,3 +119,42 @@ export function createDiagnostic(
   };
 }
 
+export function formatDiagnostic(diagnostic: Diagnostic, json = false): string {
+  if (json) {
+    return JSON.stringify({
+      level: diagnostic.severity,
+      category: diagnostic.category,
+      code: diagnostic.code,
+      message: diagnostic.message,
+      ...(diagnostic.command === undefined ? {} : { command: diagnostic.command }),
+      ...(diagnostic.sourceId === undefined ? {} : { sourceId: diagnostic.sourceId }),
+      ...(diagnostic.path === undefined ? {} : { path: diagnostic.path }),
+    });
+  }
+  const scope = [
+    diagnostic.command ? `command=${diagnostic.command}` : null,
+    diagnostic.sourceId ? `source=${diagnostic.sourceId}` : null,
+    diagnostic.path ? `path=${diagnostic.path}` : null,
+  ].filter(Boolean).join(' ');
+  const prefix = `${diagnostic.severity.toUpperCase()} [${diagnostic.category}/${diagnostic.code}]`;
+  return scope ? `${prefix} (${scope}): ${diagnostic.message}` : `${prefix}: ${diagnostic.message}`;
+}
+
+export function formatCommandResult(result: CommandResult, json = false): string {
+  if (json) {
+    return JSON.stringify(result);
+  }
+  if (result.diagnostics.length === 0) {
+    return `OK [${result.command}] exit=${result.exitCode}`;
+  }
+  return result.diagnostics.map((d) => formatDiagnostic(d, false)).join('\n');
+}
+
+export const EXIT_CODE_HELP = [
+  'Exit codes:',
+  `  ${EXIT_CODES.SUCCESS}  success`,
+  `  ${EXIT_CODES.VALIDATION_FAILED}  validation failure (manifest, integrity, pipeline, or tests)`,
+  `  ${EXIT_CODES.IO_FAILED}  IO failure (missing/unreadable files, output write failure)`,
+  `  ${EXIT_CODES.INTERNAL_ERROR}  internal/unexpected error`,
+  `  ${EXIT_CODES.USAGE_ERROR}  invalid command or options`,
+].join('\n');
