@@ -169,3 +169,58 @@ test('runCommand exits with precedence usage > internal > io > validation and ig
   assert.equal(stderr.join('').includes('INTEGRITY_FAILED'), true);
   assert.equal(stdout.join('').includes('OK [validate]'), false);
 });
+
+test('runCommand emits a single JSON document and maps thrown errors to exit codes', async () => {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const result = await runCommand('build', () => {
+    throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+  }, {
+    argv: ['--json'],
+    setProcessExitCode: false,
+    write: (chunk, stream) => (stream === 'stdout' ? stdout : stderr).push(chunk),
+  });
+  assert.equal(result.exitCode, EXIT_CODES.IO_FAILED);
+  assert.equal(stderr.length, 0);
+  const parsed = JSON.parse(stdout.join(''));
+  assert.equal(parsed.command, 'build');
+  assert.equal(parsed.exitCode, EXIT_CODES.IO_FAILED);
+  assert.equal(parsed.diagnostics[0].code, 'ENOENT');
+  assert.equal(parsed.diagnostics[0].category, 'io');
+});
+
+test('validate, build, test, verify-legacy, and run-pipeline succeed on the repository baseline', async () => {
+  for (const cmd of ['validate', 'verify-legacy', 'run-pipeline', 'build', 'test']) {
+    const run = await runScript(`${cmd}.ts`, ['--json']);
+    assert.equal(run.code, EXIT_CODES.SUCCESS, `${cmd}: ${run.stderr}`);
+    const parsed = JSON.parse(run.stdout);
+    assert.equal(parsed.command, cmd);
+    assert.equal(parsed.exitCode, EXIT_CODES.SUCCESS);
+    assert.equal(parsed.ok, true);
+  }
+  const artifact = JSON.parse(await readFile(join(repoRoot, 'dist', 'build.json'), 'utf8'));
+  assert.equal(artifact.documents.length, 1);
+  assert.equal(artifact.documents[0].redacted, true);
+  assert.equal(artifact.documents[0].publishable, false);
+});
+
+test('--help prints usage and exits 0 for every entrypoint', async () => {
+  for (const cmd of ['validate', 'build', 'test']) {
+    const run = await runScript(`${cmd}.ts`, ['--help']);
+    assert.equal(run.code, EXIT_CODES.SUCCESS, `${cmd}: ${run.stderr}`);
+    assert.match(run.stdout, new RegExp(`Usage: node scripts/${cmd}\\.ts`));
+    assert.match(run.stdout, /Exit codes:/);
+  }
+});
+
+test('invalid options produce usage exit code 4 with structured diagnostics', async () => {
+  for (const args of [['--bogus'], ['--root']]) {
+    const run = await runScript('validate.ts', [...args, '--json']);
+    assert.equal(run.code, EXIT_CODES.USAGE_ERROR);
+    const parsed = JSON.parse(run.stdout);
+    assert.equal(parsed.diagnostics[0].category, 'usage');
+    assert.equal(parsed.diagnostics[0].code, 'USAGE_ERROR');
+  }
+  const badOut = await runScript('build.ts', ['--out', '--json']);
+  assert.equal(badOut.code, EXIT_CODES.USAGE_ERROR);
+});
