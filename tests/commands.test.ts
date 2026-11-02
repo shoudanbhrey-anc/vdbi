@@ -114,3 +114,58 @@ test('classifyError distinguishes IO, validation, usage, and internal errors', (
   assert.equal(diagnosticCode(new Error('plain'), 'io'), 'IO_ERROR');
   assert.equal(diagnosticCode(new Error('plain'), 'internal'), 'INTERNAL_ERROR');
 });
+
+test('diagnostic formatting renders readable and JSON output', () => {
+  const d = createDiagnostic('validation', 'INTEGRITY_FAILED', 'digest mismatch', {
+    command: 'validate',
+    sourceId: 'sample',
+    path: 'docs/legacy/sample.md',
+  });
+  assert.match(formatDiagnostic(d), /ERROR \[validation\/INTEGRITY_FAILED\]/);
+  assert.match(formatDiagnostic(d), /command=validate source=sample/);
+  const json = JSON.parse(formatDiagnostic(d, true));
+  assert.equal(json.category, 'validation');
+  assert.equal(json.sourceId, 'sample');
+  assert.equal(json.level, 'error');
+
+  const result = { command: 'validate', exitCode: EXIT_CODES.VALIDATION_FAILED, ok: false, diagnostics: [d] };
+  assert.equal(formatCommandResult(result, true), JSON.stringify(result));
+  assert.match(formatCommandResult({ ...result, exitCode: 0, ok: true, diagnostics: [] }), /^OK \[validate\] exit=0$/);
+});
+
+test('parseCliOptions handles --json, --root, --help and rejects invalid options', () => {
+  const parsed = parseCliOptions(['--json', '--root=tmp/proj', '--help', 'extra'], repoRoot);
+  assert.equal(parsed.json, true);
+  assert.equal(parsed.help, true);
+  assert.equal(parsed.root, 'tmp/proj');
+  assert.deepEqual(parsed.args, ['extra']);
+
+  assert.throws(() => parseCliOptions(['--unknown'], repoRoot), CliUsageError);
+  assert.throws(() => parseCliOptions(['--root'], repoRoot), CliUsageError);
+  assert.throws(() => parseCliOptions(['--root='], repoRoot), CliUsageError);
+  assert.match(usageText('build', 'Build artifacts'), /Usage: node scripts\/build\.ts/);
+});
+
+test('runCommand exits with precedence usage > internal > io > validation and ignores warnings', async () => {
+  const diags = [
+    createDiagnostic('validation', 'INTEGRITY_FAILED', 'bad digest'),
+    createDiagnostic('io', 'ENOENT', 'missing'),
+    { ...createDiagnostic('validation', 'PROMOTIONAL_LINKS_PRESENT', 'warning'), severity: 'warning' as const },
+  ];
+  assert.equal(exitCodeForDiagnostics(diags), EXIT_CODES.IO_FAILED);
+  assert.equal(exitCodeForDiagnostics([diags[2]]), EXIT_CODES.SUCCESS);
+  assert.equal(exitCodeForDiagnostics([...diags, createDiagnostic('usage', 'USAGE_ERROR', 'bad')]), EXIT_CODES.USAGE_ERROR);
+  assert.equal(exitCodeForDiagnostics([...diags, createDiagnostic('internal', 'INTERNAL_ERROR', 'boom')]), EXIT_CODES.INTERNAL_ERROR);
+
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const result = await runCommand('validate', () => [createDiagnostic('validation', 'INTEGRITY_FAILED', 'bad')], {
+    argv: ['--root', repoRoot],
+    setProcessExitCode: false,
+    write: (chunk, stream) => (stream === 'stdout' ? stdout : stderr).push(chunk),
+  });
+  assert.equal(result.exitCode, EXIT_CODES.VALIDATION_FAILED);
+  assert.equal(result.ok, false);
+  assert.equal(stderr.join('').includes('INTEGRITY_FAILED'), true);
+  assert.equal(stdout.join('').includes('OK [validate]'), false);
+});
