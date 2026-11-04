@@ -45,6 +45,9 @@ export type ValidationIssue = {
   severity: ValidationSeverity;
   message: string;
   sectionIndex: number | null;
+  line?: number;
+  column?: number;
+  hint?: string;
 };
 
 export type ValidationReport = {
