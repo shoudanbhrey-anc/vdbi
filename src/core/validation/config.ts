@@ -37,3 +37,49 @@ export type ValidationConfig = {
   severity: Record<string, ValidationSeveritySetting>;
 };
 
+export const DEFAULT_VALIDATION_CONFIG: ValidationConfig = {
+  enabled: true,
+  input: {
+    requireExistingFile: true,
+    requireNonEmptyContent: true,
+    allowedEncodings: ['utf8', 'utf-8'],
+    maxDocumentBytes: 1_000_000,
+  },
+  metadata: {
+    requireTitle: false,
+    validateUpdatedAt: true,
+    allowedUpdatedAtFormats: ['YYYY-MM-DD', 'YYYY-MM-DD HH:mm:ss', 'YYYY-MM-DDTHH:mm:ss'],
+    maxTags: 32,
+    maxTagLength: 64,
+    maxFrontmatterKeys: 64,
+    maxFrontmatterValueLength: 4096,
+  },
+  anchors: {
+    checkDuplicates: true,
+    caseInsensitive: true,
+    maxHeadingLength: 256,
+  },
+  links: {
+    checkBrokenInternalLinks: true,
+    checkUnsafeRelativePaths: true,
+    forbiddenUriSchemes: ['javascript:', 'data:', 'vbscript:', 'file:'],
+    allowedRelativePrefixes: ['./', '../'],
+  },
+  severity: {
+    EMPTY_CONTENT: 'error',
+    MISSING_FILE: 'error',
+    UNSUPPORTED_ENCODING: 'error',
+    MALFORMED_METADATA: 'error',
+    DUPLICATE_ANCHOR: 'error',
+    UNSAFE_RELATIVE_PATH: 'error',
+    BROKEN_INTERNAL_LINK: 'error',
+  },
+};
+
+function requirePositiveInteger(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new PipelineError('MALFORMED_METADATA', `${field} must be a positive safe integer`);
+  }
+  return value;
+}
+
