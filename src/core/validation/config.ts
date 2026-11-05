@@ -83,3 +83,18 @@ function requirePositiveInteger(value: unknown, field: string): number {
   return value;
 }
 
+function requireStringArray(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
+    throw new PipelineError('MALFORMED_METADATA', `${field} must be an array of strings`);
+  }
+  return value;
+}
+
+function requireBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== 'boolean') {
+    throw new PipelineError('MALFORMED_METADATA', `${field} must be a boolean`);
+  }
+  return value;
+}
+
+/** Validates and normalizes the optional config/validation.json document. */
