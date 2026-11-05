@@ -32,5 +32,7 @@ export class PipelineError extends Error {
     this.name = 'PipelineError';
     this.code = code;
     this.sourceId = sourceId;
+    this.line = location?.line;
+    this.column = location?.column;
   }
 }
