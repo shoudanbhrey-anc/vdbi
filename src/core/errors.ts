@@ -36,3 +36,8 @@ export class PipelineError extends Error {
     this.column = location?.column;
   }
 }
+
+export function formatErrorLocation(error: PipelineError): string {
+  if (error.line === undefined) return '';
+  return error.column === undefined ? `line ${error.line}` : `line ${error.line}, column ${error.column}`;
+}
