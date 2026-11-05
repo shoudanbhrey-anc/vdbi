@@ -98,3 +98,94 @@ function requireBoolean(value: unknown, field: string): boolean {
 }
 
 /** Validates and normalizes the optional config/validation.json document. */
+export function validateValidationConfig(input: unknown): ValidationConfig {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new PipelineError('MALFORMED_METADATA', 'Validation config root must be an object');
+  }
+  const raw = input as Record<string, unknown>;
+  if (raw.schemaVersion !== 1) {
+    throw new PipelineError('MALFORMED_METADATA', `Unsupported validation config schemaVersion: ${String(raw.schemaVersion)}`);
+  }
+  const defaults = DEFAULT_VALIDATION_CONFIG;
+  const inputObj = (raw.input ?? {}) as Record<string, unknown>;
+  const metadataObj = (raw.metadata ?? {}) as Record<string, unknown>;
+  const anchorsObj = (raw.anchors ?? {}) as Record<string, unknown>;
+  const linksObj = (raw.links ?? {}) as Record<string, unknown>;
+  const severityObj = (raw.severity ?? {}) as Record<string, unknown>;
+
+  for (const [key, value] of Object.entries(severityObj)) {
+    if (value !== 'error' && value !== 'warning') {
+      throw new PipelineError('MALFORMED_METADATA', `severity.${key} must be "error" or "warning"`);
+    }
+  }
+
+  return {
+    enabled: requireBoolean(raw.enabled ?? defaults.enabled, 'enabled'),
+    input: {
+      requireExistingFile: requireBoolean(
+        inputObj.requireExistingFile ?? defaults.input.requireExistingFile,
+        'input.requireExistingFile',
+      ),
+      requireNonEmptyContent: requireBoolean(
+        inputObj.requireNonEmptyContent ?? defaults.input.requireNonEmptyContent,
+        'input.requireNonEmptyContent',
+      ),
+      allowedEncodings: requireStringArray(
+        inputObj.allowedEncodings ?? defaults.input.allowedEncodings,
+        'input.allowedEncodings',
+      ).map((enc) => enc.toLowerCase()),
+      maxDocumentBytes: requirePositiveInteger(
+        inputObj.maxDocumentBytes ?? defaults.input.maxDocumentBytes,
+        'input.maxDocumentBytes',
+      ),
+    },
+    metadata: {
+      requireTitle: requireBoolean(metadataObj.requireTitle ?? defaults.metadata.requireTitle, 'metadata.requireTitle'),
+      validateUpdatedAt: requireBoolean(
+        metadataObj.validateUpdatedAt ?? defaults.metadata.validateUpdatedAt,
+        'metadata.validateUpdatedAt',
+      ),
+      allowedUpdatedAtFormats: requireStringArray(
+        metadataObj.allowedUpdatedAtFormats ?? defaults.metadata.allowedUpdatedAtFormats,
+        'metadata.allowedUpdatedAtFormats',
+      ),
+      maxTags: requirePositiveInteger(metadataObj.maxTags ?? defaults.metadata.maxTags, 'metadata.maxTags'),
+      maxTagLength: requirePositiveInteger(metadataObj.maxTagLength ?? defaults.metadata.maxTagLength, 'metadata.maxTagLength'),
+      maxFrontmatterKeys: requirePositiveInteger(
+        metadataObj.maxFrontmatterKeys ?? defaults.metadata.maxFrontmatterKeys,
+        'metadata.maxFrontmatterKeys',
+      ),
+      maxFrontmatterValueLength: requirePositiveInteger(
+        metadataObj.maxFrontmatterValueLength ?? defaults.metadata.maxFrontmatterValueLength,
+        'metadata.maxFrontmatterValueLength',
+      ),
+    },
+    anchors: {
+      checkDuplicates: requireBoolean(anchorsObj.checkDuplicates ?? defaults.anchors.checkDuplicates, 'anchors.checkDuplicates'),
+      caseInsensitive: requireBoolean(anchorsObj.caseInsensitive ?? defaults.anchors.caseInsensitive, 'anchors.caseInsensitive'),
+      maxHeadingLength: requirePositiveInteger(
+        anchorsObj.maxHeadingLength ?? defaults.anchors.maxHeadingLength,
+        'anchors.maxHeadingLength',
+      ),
+    },
+    links: {
+      checkBrokenInternalLinks: requireBoolean(
+        linksObj.checkBrokenInternalLinks ?? defaults.links.checkBrokenInternalLinks,
+        'links.checkBrokenInternalLinks',
+      ),
+      checkUnsafeRelativePaths: requireBoolean(
+        linksObj.checkUnsafeRelativePaths ?? defaults.links.checkUnsafeRelativePaths,
+        'links.checkUnsafeRelativePaths',
+      ),
+      forbiddenUriSchemes: requireStringArray(
+        linksObj.forbiddenUriSchemes ?? defaults.links.forbiddenUriSchemes,
+        'links.forbiddenUriSchemes',
+      ).map((scheme) => scheme.toLowerCase()),
+      allowedRelativePrefixes: requireStringArray(
+        linksObj.allowedRelativePrefixes ?? defaults.links.allowedRelativePrefixes,
+        'links.allowedRelativePrefixes',
+      ),
+    },
+    severity: { ...defaults.severity, ...severityObj } as Record<string, ValidationSeveritySetting>,
+  };
+}
