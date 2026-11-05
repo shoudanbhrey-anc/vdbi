@@ -22,7 +22,12 @@ export class PipelineError extends Error {
   readonly line?: number;
   readonly column?: number;
 
-  constructor(code: PipelineErrorCode, message: string, sourceId?: string) {
+  constructor(
+    code: PipelineErrorCode,
+    message: string,
+    sourceId?: string,
+    location?: { line?: number; column?: number },
+  ) {
     super(message);
     this.name = 'PipelineError';
     this.code = code;
