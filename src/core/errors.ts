@@ -1,5 +1,7 @@
 export type PipelineErrorCode =
   | 'NO_SOURCES'
+  | 'MISSING_FILE'
+  | 'EMPTY_CONTENT'
   | 'INTEGRITY_FAILED'
   | 'OUTSIDE_LEGACY_DIRECTORY'
   | 'UNSUPPORTED_ENCODING'
