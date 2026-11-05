@@ -19,6 +19,8 @@ export type PipelineErrorCode =
 export class PipelineError extends Error {
   readonly code: PipelineErrorCode;
   readonly sourceId?: string;
+  readonly line?: number;
+  readonly column?: number;
 
   constructor(code: PipelineErrorCode, message: string, sourceId?: string) {
     super(message);
