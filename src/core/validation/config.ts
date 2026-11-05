@@ -189,3 +189,24 @@ export function validateValidationConfig(input: unknown): ValidationConfig {
     severity: { ...defaults.severity, ...severityObj } as Record<string, ValidationSeveritySetting>,
   };
 }
+
+/** Loads config/validation.json when present, falling back to built-in defaults. */
+export async function loadValidationConfig(root: string): Promise<ValidationConfig> {
+  let raw: string;
+  try {
+    raw = await readFile(resolveInside(root, VALIDATION_CONFIG_FILENAME), 'utf8');
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') {
+      return structuredClone(DEFAULT_VALIDATION_CONFIG);
+    }
+    throw new PipelineError('MALFORMED_METADATA', `Unable to read validation config: ${(error as Error).message}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new PipelineError('MALFORMED_METADATA', `Invalid validation config JSON: ${(error as Error).message}`);
+  }
+  return validateValidationConfig(parsed);
+}
