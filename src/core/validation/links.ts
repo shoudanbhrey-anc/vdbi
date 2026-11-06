@@ -16,3 +16,37 @@ export type LinkReference = {
 };
 
 /** Extracts link targets from Markdown links/images and HTML href/src attributes. */
+export function collectLinkReferences(sections: ContentSection[]): LinkReference[] {
+  const links: LinkReference[] = [];
+  for (const section of sections) {
+    for (let offset = 0; offset < section.lines.length; offset += 1) {
+      const line = section.lines[offset];
+      const lineNumber = section.startLine + offset;
+      for (const match of line.matchAll(MARKDOWN_LINK)) {
+        links.push({
+          target: match[1],
+          line: lineNumber,
+          column: match.index + 1,
+          sectionIndex: section.index,
+        });
+      }
+      for (const match of line.matchAll(IMAGE_LINK)) {
+        links.push({
+          target: match[1],
+          line: lineNumber,
+          column: match.index + 1,
+          sectionIndex: section.index,
+        });
+      }
+      for (const match of line.matchAll(HTML_HREF)) {
+        links.push({
+          target: match[1],
+          line: lineNumber,
+          column: match.index + 1,
+          sectionIndex: section.index,
+        });
+      }
+    }
+  }
+  return links;
+}
