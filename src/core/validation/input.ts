@@ -85,3 +85,17 @@ export async function validateInput(
 
   return issues;
 }
+
+/** Throws a positioned PipelineError when a file cannot be decoded as UTF-8. */
+export function assertDecodableUtf8(data: Buffer, sourceId: string, line = 1): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data);
+  } catch (error) {
+    throw new PipelineError(
+      'DECODE_FAILED',
+      `Invalid UTF-8 byte sequence at line ${line}: ${(error as Error).message}`,
+      sourceId,
+      { line },
+    );
+  }
+}
