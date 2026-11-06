@@ -26,3 +26,32 @@ export function slugifyHeading(heading: string): string {
 }
 
 /** Collects anchors from headings, explicit {#id} suffixes, and HTML id attributes. */
+export function collectAnchors(sections: ContentSection[], config: ValidationConfig): AnchorEntry[] {
+  const anchors: AnchorEntry[] = [];
+  for (const section of sections) {
+    for (let offset = 0; offset < section.lines.length; offset += 1) {
+      const line = section.lines[offset];
+      const lineNumber = section.startLine + offset;
+      const headingMatch = HEADING.exec(line);
+      if (headingMatch) {
+        let raw = (headingMatch[2] ?? '').trim();
+        const explicit = EXPLICIT_ANCHOR.exec(raw);
+        if (explicit) {
+          raw = explicit[1];
+        } else {
+          raw = slugifyHeading(raw);
+        }
+        if (raw !== '') {
+          anchors.push({ slug: config.anchors.caseInsensitive ? raw.toLowerCase() : raw, line: lineNumber, sectionIndex: section.index, raw });
+        }
+      }
+      for (const match of line.matchAll(HTML_ID)) {
+        const raw = match[1].trim();
+        if (raw !== '') {
+          anchors.push({ slug: config.anchors.caseInsensitive ? raw.toLowerCase() : raw, line: lineNumber, sectionIndex: section.index, raw });
+        }
+      }
+    }
+  }
+  return anchors;
+}
