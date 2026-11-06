@@ -27,3 +27,12 @@ export function validationIssue(
     ...(hint === undefined ? {} : { hint }),
   };
 }
+
+/** Formats a diagnostic for humans, including line/column and hint when available. */
+export function formatValidationIssue(issue: ValidationIssue, path?: string): string {
+  const scope = [path ? `path=${path}` : null, issue.line !== undefined ? `line ${issue.line}` : null,
+    issue.column !== undefined ? `col ${issue.column}` : null].filter(Boolean).join(' ');
+  const prefix = `${issue.severity.toUpperCase()} [${issue.code}]`;
+  const head = scope ? `${prefix} (${scope}): ${issue.message}` : `${prefix}: ${issue.message}`;
+  return issue.hint ? `${head}\n  Hint: ${issue.hint}` : head;
+}
