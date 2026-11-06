@@ -50,3 +50,62 @@ export function collectLinkReferences(sections: ContentSection[]): LinkReference
   }
   return links;
 }
+
+/** Validates relative path safety and resolves internal #anchor links. */
+export function validateLinks(
+  sections: ContentSection[],
+  anchors: AnchorEntry[],
+  config: ValidationConfig,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const anchorSet = new Set(anchors.map((anchor) => anchor.slug));
+  const seen = new Set<string>();
+
+  for (const link of collectLinkReferences(sections)) {
+    const key = `${link.line}:${link.column}:${link.target}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const location = { line: link.line, column: link.column, sectionIndex: link.sectionIndex };
+    const target = link.target.trim();
+    if (target.startsWith('#')) {
+      if (!config.links.checkBrokenInternalLinks) continue;
+      const fragment = target.slice(1).trim();
+      const slug = config.anchors.caseInsensitive ? fragment.toLowerCase() : fragment;
+      if (slug === '' && target !== '#') {
+        issues.push(validationIssue(
+          config,
+          'BROKEN_INTERNAL_LINK',
+          `Empty internal anchor link "${target}" at line ${link.line}`,
+          location,
+          'Point to an existing anchor, for example [Section](#section-title).',
+        ));
+        continue;
+      }
+      if (slug !== '' && !anchorSet.has(slug)) {
+        issues.push(validationIssue(
+          config,
+          'BROKEN_INTERNAL_LINK',
+          `Broken internal link "${target}" at line ${link.line}: no matching anchor in this document`,
+          location,
+          'Add a heading with a matching slug or update the fragment to an existing anchor.',
+        ));
+      }
+      continue;
+    }
+
+    if (config.links.checkUnsafeRelativePaths) {
+      const result = inspectLinkTarget(target, config);
+      if (!result.safe) {
+        issues.push(validationIssue(
+          config,
+          'UNSAFE_RELATIVE_PATH',
+          `${result.reason} at line ${link.line}, column ${link.column}`,
+          location,
+          result.hint,
+        ));
+      }
+    }
+  }
+  return issues;
+}
