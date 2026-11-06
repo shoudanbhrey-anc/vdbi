@@ -14,3 +14,15 @@ export type AnchorEntry = {
 };
 
 /** Converts a Markdown heading title into a GitHub-style anchor slug. */
+export function slugifyHeading(heading: string): string {
+  return heading
+    .trim()
+    .toLowerCase()
+    .replace(/<[^>]*>/g, '')
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/** Collects anchors from headings, explicit {#id} suffixes, and HTML id attributes. */
