@@ -36,3 +36,17 @@ export function formatValidationIssue(issue: ValidationIssue, path?: string): st
   const head = scope ? `${prefix} (${scope}): ${issue.message}` : `${prefix}: ${issue.message}`;
   return issue.hint ? `${head}\n  Hint: ${issue.hint}` : head;
 }
+
+/** Converts a thrown PipelineError into a positioned validation issue. */
+export function issueFromError(config: ValidationConfig, error: unknown): ValidationIssue {
+  if (error instanceof PipelineError) {
+    const location = formatErrorLocation(error);
+    return validationIssue(
+      config,
+      error.code,
+      location ? `${error.message} (${location})` : error.message,
+      { line: error.line, column: error.column },
+    );
+  }
+  return validationIssue(config, 'PIPELINE_FAILED', (error as Error).message);
+}
