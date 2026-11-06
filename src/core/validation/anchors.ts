@@ -55,3 +55,38 @@ export function collectAnchors(sections: ContentSection[], config: ValidationCon
   }
   return anchors;
 }
+
+/** Detects duplicate anchors and overlong headings with line numbers and fix hints. */
+export function validateAnchors(sections: ContentSection[], config: ValidationConfig): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (!config.anchors.checkDuplicates) return issues;
+
+  const seen = new Map<string, AnchorEntry>();
+  for (const section of sections) {
+    if (section.kind === 'heading' && section.heading.length > config.anchors.maxHeadingLength) {
+      issues.push(validationIssue(
+        config,
+        'DUPLICATE_ANCHOR',
+        `Heading at line ${section.startLine} is ${section.heading.length} characters, exceeding maxHeadingLength=${config.anchors.maxHeadingLength}`,
+        { line: section.startLine, sectionIndex: section.index },
+        'Shorten the heading or provide an explicit {#anchor-id} suffix.',
+      ));
+    }
+  }
+
+  for (const anchor of collectAnchors(sections, config)) {
+    const first = seen.get(anchor.slug);
+    if (first) {
+      issues.push(validationIssue(
+        config,
+        'DUPLICATE_ANCHOR',
+        `Duplicate anchor "#${anchor.raw}" at line ${anchor.line} (first defined at line ${first.line})`,
+        { line: anchor.line, sectionIndex: anchor.sectionIndex },
+        'Rename one heading or add a unique explicit {#anchor-id} suffix.',
+      ));
+    } else {
+      seen.set(anchor.slug, anchor);
+    }
+  }
+  return issues;
+}
