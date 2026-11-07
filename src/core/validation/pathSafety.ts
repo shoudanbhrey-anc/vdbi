@@ -71,3 +71,11 @@ export function inspectLinkTarget(target: string, config: ValidationConfig): Pat
   }
   return { safe: true };
 }
+
+function safeDecode(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
