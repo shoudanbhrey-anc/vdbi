@@ -1,6 +1,8 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { extname, posix } from 'node:path';
 import { PipelineError } from '../errors.ts';
+import { isSupportedEncoding, assertDecodableUtf8 } from '../validation/input.ts';
+import { validateValidationConfig } from '../validation/config.ts';
 import type { LoadedDocument } from '../types.ts';
 import {
   DEFAULT_PIPELINE_CONFIG,
