@@ -30,3 +30,41 @@ export { inspectLinkTarget } from './pathSafety.ts';
  * Runs the full boundary validation suite over input, metadata, anchors, and links.
  * Pass `root` to include on-disk existence checks for the loaded document.
  */
+export async function validateDocument(
+  context: ValidationContext,
+  options: { root?: string; config?: ValidationConfig } = {},
+): Promise<ValidationReport> {
+  const config = options.config ?? DEFAULT_VALIDATION_CONFIG;
+  if (!config.enabled) {
+    return createValidationReport([]);
+  }
+  const issues: ValidationIssue[] = [];
+  if (options.root !== undefined) {
+    issues.push(...await validateInput(options.root, context.document, config));
+  } else {
+    if (!isSupportedEncoding(context.document.encoding, config)) {
+      issues.push(validationIssue(
+        config,
+        'UNSUPPORTED_ENCODING',
+        `Unsupported source encoding "${context.document.encoding}"; allowed: ${config.input.allowedEncodings.join(', ')}`,
+        { line: 1, column: 1 },
+        `Convert ${context.document.path} to ${config.input.allowedEncodings[0]} and update config/manifest.json.`,
+      ));
+    }
+    if (config.input.requireNonEmptyContent && context.document.content.trim().length === 0) {
+      issues.push(validationIssue(
+        config,
+        'EMPTY_CONTENT',
+        `Input file is empty or contains only whitespace: ${context.document.path}`,
+        { line: 1, column: 1 },
+        'Provide non-empty Markdown content or remove the empty source from the manifest.',
+      ));
+    }
+  }
+
+  issues.push(...validateMetadata(context.metadata, config));
+  const anchors = collectAnchors(context.sections, config);
+  issues.push(...validateAnchors(context.sections, config));
+  issues.push(...validateLinks(context.sections, anchors, config));
+  return createValidationReport(issues);
+}
