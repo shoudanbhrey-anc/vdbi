@@ -68,3 +68,16 @@ export async function validateDocument(
   issues.push(...validateLinks(context.sections, anchors, config));
   return createValidationReport(issues);
 }
+
+/** Validates a project root's validation config plus on-disk presence of declared sources. */
+export async function validateProjectInputs(
+  root: string,
+  documents: LoadedDocument[],
+  config: ValidationConfig = await loadValidationConfig(root),
+): Promise<ValidationIssue[]> {
+  const issues: ValidationIssue[] = [];
+  for (const document of documents) {
+    issues.push(...await validateInput(root, document, config));
+  }
+  return issues;
+}
