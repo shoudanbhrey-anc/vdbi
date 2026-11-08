@@ -81,3 +81,18 @@ export async function validateProjectInputs(
   }
   return issues;
 }
+
+/** Checks that a path string can be used safely inside the project root. */
+export function assertValidationPath(root: string, relativePath: string): string {
+  return resolveInside(root, relativePath);
+}
+
+/** Verifies that a candidate file exists before parsing. */
+export async function fileExists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
