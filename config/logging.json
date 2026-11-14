@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 1,
+  "level": "info",
+  "format": "text",
+  "stream": "stderr",
+  "includeTimestamp": false,
+  "includeCategory": true,
+  "redactPaths": true,
+  "hints": {
+    "enabled": true,
+    "maxHints": 3
+  }
+}
