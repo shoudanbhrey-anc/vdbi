@@ -107,3 +107,32 @@ export function validateLoggingConfig(input: unknown): LoggingConfig {
     },
   };
 }
+
+/** Loads config/logging.json when present; missing files use built-in defaults. */
+export async function loadLoggingConfig(root: string): Promise<LoggingConfig> {
+  let raw: string;
+  try {
+    raw = await readFile(resolveInside(root, LOGGING_CONFIG_FILENAME), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return structuredClone(DEFAULT_LOGGING_CONFIG);
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    throw new VdbiValidationError('INVALID_LOGGING_CONFIG', `Unable to read logging config: ${message}`, {
+      path: LOGGING_CONFIG_FILENAME,
+      hint: 'Fix config/logging.json or remove it to fall back to built-in defaults.',
+      cause: error,
+    });
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new VdbiValidationError(
+      'INVALID_LOGGING_CONFIG',
+      `Invalid logging config JSON: ${(error as Error).message}`,
+      { path: LOGGING_CONFIG_FILENAME },
+    );
+  }
+  return validateLoggingConfig(parsed);
+}
