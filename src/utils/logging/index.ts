@@ -43,3 +43,67 @@ const LEVEL_ORDER: Record<LogLevel, number> = {
   error: 40,
   silent: 100,
 };
+
+function requireBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== 'boolean') {
+    throw new VdbiValidationError('INVALID_LOGGING_CONFIG', `${field} must be a boolean`);
+  }
+  return value;
+}
+
+function requirePositiveInteger(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new VdbiValidationError('INVALID_LOGGING_CONFIG', `${field} must be a positive safe integer`);
+  }
+  return value;
+}
+
+/** Validates and normalizes the optional config/logging.json document. */
+export function validateLoggingConfig(input: unknown): LoggingConfig {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new VdbiValidationError('INVALID_LOGGING_CONFIG', 'Logging config root must be an object');
+  }
+  const raw = input as Record<string, unknown>;
+  if (raw.schemaVersion !== 1) {
+    throw new VdbiValidationError(
+      'INVALID_LOGGING_CONFIG',
+      `Unsupported logging config schemaVersion: ${String(raw.schemaVersion)}`,
+    );
+  }
+  const level = raw.level ?? DEFAULT_LOGGING_CONFIG.level;
+  if (typeof level !== 'string' || !LOG_LEVELS.includes(level as LogLevel)) {
+    throw new VdbiValidationError('INVALID_LOGGING_CONFIG', `Invalid logging level: ${String(level)}`);
+  }
+  const format = raw.format ?? DEFAULT_LOGGING_CONFIG.format;
+  if (format !== 'text' && format !== 'json') {
+    throw new VdbiValidationError('INVALID_LOGGING_CONFIG', `Invalid logging format: ${String(format)}`);
+  }
+  const stream = raw.stream ?? DEFAULT_LOGGING_CONFIG.stream;
+  if (stream !== 'stderr' && stream !== 'stdout') {
+    throw new VdbiValidationError('INVALID_LOGGING_CONFIG', `Invalid logging stream: ${String(stream)}`);
+  }
+  const hintsRaw = raw.hints ?? {};
+  if (hintsRaw === null || typeof hintsRaw !== 'object' || Array.isArray(hintsRaw)) {
+    throw new VdbiValidationError('INVALID_LOGGING_CONFIG', 'hints must be an object');
+  }
+  const hints = hintsRaw as Record<string, unknown>;
+  return {
+    schemaVersion: 1,
+    level: level as LogLevel,
+    format: format as LogFormat,
+    stream: stream as LogStream,
+    includeTimestamp: requireBoolean(
+      raw.includeTimestamp ?? DEFAULT_LOGGING_CONFIG.includeTimestamp,
+      'includeTimestamp',
+    ),
+    includeCategory: requireBoolean(
+      raw.includeCategory ?? DEFAULT_LOGGING_CONFIG.includeCategory,
+      'includeCategory',
+    ),
+    redactPaths: requireBoolean(raw.redactPaths ?? DEFAULT_LOGGING_CONFIG.redactPaths, 'redactPaths'),
+    hints: {
+      enabled: requireBoolean(hints.enabled ?? DEFAULT_LOGGING_CONFIG.hints.enabled, 'hints.enabled'),
+      maxHints: requirePositiveInteger(hints.maxHints ?? DEFAULT_LOGGING_CONFIG.hints.maxHints, 'hints.maxHints'),
+    },
+  };
+}
