@@ -136,3 +136,56 @@ export async function loadLoggingConfig(root: string): Promise<LoggingConfig> {
   }
   return validateLoggingConfig(parsed);
 }
+
+export function severityForLevel(level: LogLevel): DiagnosticSeverity {
+  if (level === 'error') return 'error';
+  if (level === 'warn') return 'warning';
+  return 'info';
+}
+
+export function enabledLevel(config: LoggingConfig, severity: DiagnosticSeverity): boolean {
+  return config.level !== 'silent' && LEVEL_ORDER[severity] >= LEVEL_ORDER[config.level];
+}
+
+/** Masks absolute filesystem paths in log messages when configured to do so. */
+export function redactMessagePaths(message: string, config: LoggingConfig): string {
+  if (!config.redactPaths) return message;
+  return message
+    .replace(/[A-Za-z]:[\\/][^\s"'`]+/g, (match) => `<path>/${basename(match.replace(/\\/g, '/'))}`)
+    .replace(/(?:^|[\s"'(])(\/[^\s"'`)]+)/g, (prefix, path: string) =>
+      `${prefix}<path>/${basename(path)}`);
+}
+
+export function formatLogLine(
+  severity: DiagnosticSeverity,
+  message: string,
+  config: LoggingConfig,
+  meta: Partial<Diagnostic> = {},
+  hints: string[] = [],
+): string {
+  const safeMessage = redactMessagePaths(message, config);
+  if (config.format === 'json') {
+    return JSON.stringify({
+      level: severity,
+      ...(config.includeTimestamp ? { time: new Date().toISOString() } : {}),
+      ...(config.includeCategory && meta.category ? { category: meta.category } : {}),
+      ...(meta.code ? { code: meta.code } : {}),
+      message: safeMessage,
+      ...(meta.command ? { command: meta.command } : {}),
+      ...(meta.sourceId ? { sourceId: meta.sourceId } : {}),
+      ...(meta.path ? { path: config.redactPaths ? basename(meta.path) : meta.path } : {}),
+      ...(hints.length > 0 ? { hints } : {}),
+    });
+  }
+  const parts: string[] = [];
+  if (config.includeTimestamp) parts.push(new Date().toISOString());
+  parts.push(severity.toUpperCase());
+  if (config.includeCategory && meta.category) parts.push(`[${meta.category}]`);
+  if (meta.code) parts.push(`(${meta.code})`);
+  const prefix = parts.join(' ');
+  const lines = [`${prefix}: ${safeMessage}`];
+  for (const hint of hints.slice(0, config.hints.maxHints)) {
+    lines.push(`  HINT: ${hint}`);
+  }
+  return lines.join('\n');
+}
