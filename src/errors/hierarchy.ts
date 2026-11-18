@@ -112,3 +112,38 @@ export const TROUBLESHOOTING_HINTS: Record<string, string> = {
 };
 
 /** Converts arbitrary thrown values into a structured diagnostic with a hint. */
+export function toDiagnostic(error: unknown, command?: string): Diagnostic {
+  if (isVdbiError(error)) {
+    return error.toDiagnostic(command);
+  }
+  const category = classifyError(error);
+  const code = diagnosticCode(error, category);
+  const message = error instanceof Error ? error.message : String(error);
+  const hint = TROUBLESHOOTING_HINTS[code]
+    ?? (category === 'validation' ? TROUBLESHOOTING_HINTS.INVALID_MANIFEST : undefined);
+  return createDiagnostic(category, code, message, {
+    ...(command === undefined ? {} : { command }),
+    ...(hint === undefined ? {} : { hint }),
+  });
+}
+
+/** Converts a Node.js filesystem error to a typed IO error while keeping its code. */
+export function toIoError(
+  error: unknown,
+  fallbackCode = 'OUTPUT_WRITE_FAILED',
+  options: VdbiErrorOptions = {},
+): VdbiIoError {
+  if (isVdbiError(error) && error.category === 'io') {
+    return error;
+  }
+  const errCode = typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code: unknown }).code)
+    : fallbackCode;
+  const code = /^[A-Z][A-Z0-9_]*$/.test(errCode) ? errCode : fallbackCode;
+  const message = error instanceof Error ? error.message : String(error);
+  return new VdbiIoError(code, message, {
+    ...options,
+    hint: options.hint ?? TROUBLESHOOTING_HINTS[code] ?? TROUBLESHOOTING_HINTS[fallbackCode],
+    cause: error,
+  });
+}
