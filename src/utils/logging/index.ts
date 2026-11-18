@@ -189,3 +189,39 @@ export function formatLogLine(
   }
   return lines.join('\n');
 }
+
+export type Logger = {
+  readonly config: LoggingConfig;
+  debug(message: string, meta?: Partial<Diagnostic>): void;
+  info(message: string, meta?: Partial<Diagnostic>): void;
+  warn(message: string, meta?: Partial<Diagnostic>, hints?: string[]): void;
+  error(message: string, meta?: Partial<Diagnostic>, hints?: string[]): void;
+  diagnostic(diagnostic: Diagnostic, hints?: string[]): void;
+};
+
+export function createLogger(config: LoggingConfig = DEFAULT_LOGGING_CONFIG, sink?: LogSink): Logger {
+  const emit = (severity: DiagnosticSeverity, message: string, meta: Partial<Diagnostic>, hints: string[] = []) => {
+    if (!enabledLevel(config, severity)) return;
+    const effectiveHints = config.hints.enabled ? hints : [];
+    const line = formatLogLine(severity, message, config, meta, effectiveHints);
+    if (sink) {
+      sink(line, config.stream);
+      return;
+    }
+    const target = config.stream === 'stderr' ? process.stderr : process.stdout;
+    target.write(`${line}\n`);
+  };
+  return {
+    config,
+    debug(message, meta = {}) { emit('info', message, { ...meta, code: meta.code ?? 'DEBUG' }); },
+    info(message, meta = {}) { emit('info', message, meta); },
+    warn(message, meta = {}, hints = []) { emit('warning', message, meta, hints); },
+    error(message, meta = {}, hints = []) { emit('error', message, meta, hints); },
+    diagnostic(diagnostic, hints = []) {
+      emit(diagnostic.severity, diagnostic.message, diagnostic, hints);
+    },
+  };
+}
+
+/** Process-wide default logger with conservative stderr text output. */
+export const defaultLogger = createLogger();
