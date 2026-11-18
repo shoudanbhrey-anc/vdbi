@@ -58,3 +58,31 @@ export class VdbiError extends Error {
     return diagnostic;
   }
 }
+
+export class VdbiIoError extends VdbiError {
+  constructor(code: string, message: string, options: VdbiErrorOptions = {}) {
+    super('io', code, message, options);
+  }
+}
+
+export class VdbiValidationError extends VdbiError {
+  constructor(code: string, message: string, options: VdbiErrorOptions = {}) {
+    super('validation', code, message, options);
+  }
+}
+
+export class VdbiUsageError extends VdbiError {
+  constructor(code: string, message: string, options: VdbiErrorOptions = {}) {
+    super('usage', code, message, options);
+  }
+}
+
+export class VdbiInternalError extends VdbiError {
+  constructor(code: string, message: string, options: VdbiErrorOptions = {}) {
+    super('internal', code, message, options);
+  }
+}
+
+export function isVdbiError(error: unknown): error is VdbiError {
+  return error instanceof VdbiError;
+}
