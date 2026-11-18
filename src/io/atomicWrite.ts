@@ -23,3 +23,17 @@ export type AtomicWriteResult = {
 function tempFilePath(target: string): string {
   return `${target}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
 }
+
+async function fileSize(path: string): Promise<number> {
+  try {
+    return (await stat(path)).size;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Writes generated output safely: path confinement, size limit, temp-file write,
+ * optional backup of an existing target, and atomic rename into place.
+ * Temporary files and backups are cleaned up on failure so outputs are never left half-written.
+ */
