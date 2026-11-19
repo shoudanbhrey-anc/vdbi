@@ -13,3 +13,13 @@ export type NormalizedOutputPath = {
   /** Final path segment. */
   filename: string;
 };
+
+function normalizeSlashes(value: string): string {
+  return value.replace(/\\/g, '/');
+}
+
+/**
+ * Normalizes a user-supplied output path and confines it to `root`.
+ * Rejects empty paths, NUL bytes, absolute/drive-qualified paths, UNC prefixes,
+ * and any `..` segment that would escape the project root.
+ */
