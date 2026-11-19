@@ -106,3 +106,13 @@ async function exists(path: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Best-effort removal of a stale temporary file created by an interrupted write. */
+export async function cleanupTempFile(path: string): Promise<boolean> {
+  try {
+    await unlink(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
