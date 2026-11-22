@@ -190,6 +190,23 @@ export async function runCommand(
     context.root = parsed.root;
     context.args = parsed.args;
 
+    // Optional logging config: a missing or malformed file must not abort the command.
+    try {
+      const config = await loadLoggingConfig(context.root);
+      const sink: (line: string, stream: 'stderr' | 'stdout') => void = (line, stream) => write(`${line}\n`, stream);
+      logger = createLogger(parsed.json ? { ...config, level: 'silent' } : config, sink);
+      context.logger = logger;
+    } catch (error) {
+      const warning = diagnosticFromError(error, name);
+      context.report({
+        ...warning,
+        severity: 'warning',
+        category: 'internal',
+        code: 'INVALID_LOGGING_CONFIG',
+        message: `Ignoring invalid logging configuration: ${warning.message}`,
+      });
+    }
+
     if (parsed.help) {
       context.info(usageText(name, options.helpText ?? `Run the ${name} command.`), 'HELP');
     } else {
