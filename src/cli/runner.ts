@@ -33,6 +33,8 @@ export type CommandContext = {
   root: string;
   json: boolean;
   args: string[];
+  /** Configured logger for structured diagnostic and operational messages. */
+  logger: Logger;
   /** Records a structured diagnostic; errors printed to stderr, others to stdout. */
   report(diagnostic: Diagnostic): void;
   /** Records an informational message as a diagnostic with severity "info". */
