@@ -57,3 +57,14 @@ export function normalizeOutputPath(root: string, input: unknown): NormalizedOut
     filename: posix.basename(posixRelative),
   };
 }
+
+export type PathCheck = { ok: true; normalized: NormalizedOutputPath } | { ok: false; error: VdbiValidationError };
+
+/** Non-throwing variant of normalizeOutputPath for optional sections and callers. */
+export function checkOutputPath(root: string, input: unknown): PathCheck {
+  try {
+    return { ok: true, normalized: normalizeOutputPath(root, input) };
+  } catch (error) {
+    return { ok: false, error: error as VdbiValidationError };
+  }
+}
