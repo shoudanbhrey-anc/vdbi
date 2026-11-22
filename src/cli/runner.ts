@@ -129,10 +129,10 @@ export function diagnosticFromError(
   // ManifestError and PipelineError carry domain codes that classifyError understands.
   void ManifestError;
   void PipelineError;
-  const category = classifyError(error);
-  const message = error instanceof Error ? error.message : String(error);
-  return createDiagnostic(category, diagnosticCode(error, category), message, {
-    command: name,
+  const diagnostic = toDiagnostic(error, name);
+  const hint = extra.hint ?? diagnostic.hint ?? TROUBLESHOOTING_HINTS[diagnostic.code];
+  return {
+    ...diagnostic,
     ...extra,
   });
 }
