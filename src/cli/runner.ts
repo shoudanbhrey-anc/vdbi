@@ -1,5 +1,7 @@
 import { getProjectRoot, ManifestError } from '../manifest.ts';
 import { PipelineError } from '../core/errors.ts';
+import { TROUBLESHOOTING_HINTS, toDiagnostic } from '../errors/hierarchy.ts';
+import { createLogger, loadLoggingConfig, type Logger } from '../utils/logging/index.ts';
 import {
   categoryForExitCode,
   classifyError,
