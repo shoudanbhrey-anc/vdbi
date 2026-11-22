@@ -62,6 +62,12 @@ export function classifyError(error: unknown): DiagnosticCategory {
   if (error instanceof CommandUsageError) {
     return 'usage';
   }
+  if (typeof error === 'object' && error !== null && 'category' in error) {
+    const category = (error as { category: unknown }).category;
+    if (category === 'validation' || category === 'io' || category === 'internal' || category === 'usage') {
+      return category;
+    }
+  }
   const code = typeof error === 'object' && error !== null && 'code' in error
     ? String((error as { code: unknown }).code)
     : '';
