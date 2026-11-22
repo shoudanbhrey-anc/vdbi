@@ -164,6 +164,7 @@ export async function runCommand(
     root: options.root ?? getProjectRoot(),
     json: false,
     args: [],
+    logger,
     report(diagnostic) {
       diagnostics.push(diagnostic);
       if (!context.json) {
