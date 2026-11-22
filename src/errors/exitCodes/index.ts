@@ -21,6 +21,7 @@ export type Diagnostic = {
   command?: string;
   sourceId?: string;
   path?: string;
+  hint?: string;
 };
 
 export type CommandResult = {
