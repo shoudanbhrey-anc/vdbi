@@ -157,6 +157,7 @@ export async function runCommand(
   });
   const setExitCode = options.setProcessExitCode !== false;
   const diagnostics: Diagnostic[] = [];
+  let logger = createLogger();
 
   const context: CommandContext = {
     name,
