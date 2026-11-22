@@ -134,7 +134,8 @@ export function diagnosticFromError(
   return {
     ...diagnostic,
     ...extra,
-  });
+    ...(hint === undefined ? {} : { hint }),
+  };
 }
 
 /**
