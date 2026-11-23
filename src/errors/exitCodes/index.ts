@@ -75,7 +75,7 @@ export function classifyError(error: unknown): DiagnosticCategory {
   if (code === 'ENOENT' || code === 'EACCES' || code === 'EPERM' || code === 'EISDIR'
     || code === 'ENOTDIR' || code === 'EIO' || code === 'ENOSPC' || code === 'EROFS'
     || code === 'EMFILE' || code === 'EAGAIN' || code === 'MANIFEST_READ_FAILED'
-    || /read_failed/i.test(message)) {
+    || code.startsWith('OUTPUT_') || /read_failed/i.test(message)) {
     return 'io';
   }
   if (code.startsWith('INVALID_') || code.startsWith('UNSAFE_')
