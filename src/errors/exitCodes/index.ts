@@ -145,7 +145,8 @@ export function formatDiagnostic(diagnostic: Diagnostic, json = false): string {
     diagnostic.path ? `path=${diagnostic.path}` : null,
   ].filter(Boolean).join(' ');
   const prefix = `${diagnostic.severity.toUpperCase()} [${diagnostic.category}/${diagnostic.code}]`;
-  return scope ? `${prefix} (${scope}): ${diagnostic.message}` : `${prefix}: ${diagnostic.message}`;
+  const head = scope ? `${prefix} (${scope}): ${diagnostic.message}` : `${prefix}: ${diagnostic.message}`;
+  return diagnostic.hint ? `${head}\n  HINT: ${diagnostic.hint}` : head;
 }
 
 export function formatCommandResult(result: CommandResult, json = false): string {
