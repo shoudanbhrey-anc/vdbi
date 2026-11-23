@@ -136,6 +136,7 @@ export function formatDiagnostic(diagnostic: Diagnostic, json = false): string {
       ...(diagnostic.command === undefined ? {} : { command: diagnostic.command }),
       ...(diagnostic.sourceId === undefined ? {} : { sourceId: diagnostic.sourceId }),
       ...(diagnostic.path === undefined ? {} : { path: diagnostic.path }),
+      ...(diagnostic.hint === undefined ? {} : { hint: diagnostic.hint }),
     });
   }
   const scope = [
