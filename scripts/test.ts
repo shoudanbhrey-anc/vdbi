@@ -6,7 +6,7 @@ import { runCommand, type CommandContext } from '../src/cli/runner.ts';
 import { createDiagnostic, EXIT_CODES, type Diagnostic } from '../src/errors/exitCodes/index.ts';
 import { resolveInside } from '../src/manifest.ts';
 
-const HELP = 'Run the Node.js built-in test runner against all tests/*.test.ts suites.';
+const HELP = 'Run the Node.js built-in test runner against all tests/**/*.test.ts suites.';
 
 type ChildOutcome = { code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string };
 
