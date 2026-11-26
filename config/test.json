@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 1,
+  "description": "Shared configuration for the unit test harness, fixture catalog, and expected diagnostic behavior.",
+  "fixturesDirectory": "tests/fixtures",
+  "legacy": {
+    "source": "docs/legacy/2026原创导读：【億彩网】下载-亚马逊图鉴.md",
+    "copy": "tests/fixtures/legacy/2026原创导读：【億彩网】下载-亚马逊图鉴.md",
+    "sha256": "23844e23e6e3335178e1aa2699c52061f5137ccabf10afcceb67041516b4a4cb",
+    "sizeBytes": 19851
+  },
+  "samples": {
+    "minimal": "tests/fixtures/valid/minimal.md",
+    "frontmatter": "tests/fixtures/valid/frontmatter.md",
+    "sections": "tests/fixtures/valid/sections.md",
+    "malformedFrontmatter": "tests/fixtures/malformed/malformed-frontmatter.md",
+    "duplicateFrontmatterKey": "tests/fixtures/malformed/duplicate-frontmatter-key.md",
+    "unterminatedFrontmatter": "tests/fixtures/malformed/unterminated-frontmatter.md",
+    "unterminatedFence": "tests/fixtures/malformed/unterminated-fence.md",
+    "invalidUtf8": "tests/fixtures/malformed/invalid-utf8.md",
+    "unsafeLinks": "tests/fixtures/malformed/unsafe-links.md",
+    "overlongMetadata": "tests/fixtures/malformed/overlong-metadata.md"
+  },
+  "expectedCodes": {
+    "NO_SOURCES": "NO_SOURCES",
+    "INTEGRITY_FAILED": "INTEGRITY_FAILED",
+    "UNSUPPORTED_ENCODING": "UNSUPPORTED_ENCODING",
+    "UNSUPPORTED_EXTENSION": "UNSUPPORTED_EXTENSION",
+    "DECODE_FAILED": "DECODE_FAILED",
+    "INVALID_FRONTMATTER": "INVALID_FRONTMATTER",
+    "INVALID_SECTION_BOUNDS": "INVALID_SECTION_BOUNDS",
+    "MALFORMED_METADATA": "MALFORMED_METADATA",
+    "UNSAFE_RELATIVE_PATH": "UNSAFE_RELATIVE_PATH",
+    "BROKEN_INTERNAL_LINK": "BROKEN_INTERNAL_LINK"
+  },
+  "diagnostics": {
+    "exitCodes": {
+      "success": 0,
+      "validationFailed": 1,
+      "ioFailed": 2,
+      "internalError": 3,
+      "usageError": 4
+    },
+    "severity": "error"
+  }
+}
