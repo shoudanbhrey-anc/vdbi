@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { runCommand, type CommandContext } from '../src/cli/runner.ts';
 import { createDiagnostic, EXIT_CODES, type Diagnostic } from '../src/errors/exitCodes/index.ts';
 import { resolveInside } from '../src/manifest.ts';
