@@ -26,16 +26,27 @@ export function spawnNode(args: string[], cwd: string): Promise<ChildOutcome> {
 
 async function discoverTestFiles(root: string): Promise<string[]> {
   const testsDir = resolveInside(root, 'tests');
-  let names: string[];
-  try {
-    names = await readdir(testsDir, { withFileTypes: true }).then((entries) =>
-      entries.filter((entry) => entry.isFile() && entry.name.endsWith('.test.ts')).map((entry) => entry.name),
-    );
-  } catch (error) {
-    const err = error as NodeJS.ErrnoException;
-    throw Object.assign(new Error(`Unable to read tests directory: ${err.message}`), { code: err.code });
-  }
-  return names.sort().map((name) => resolve(testsDir, name));
+  const files: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    let entries: { name: string; isFile(): boolean; isDirectory(): boolean }[];
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      const err = error as NodeJS.ErrnoException;
+      throw Object.assign(new Error(`Unable to read tests directory: ${err.message}`), { code: err.code });
+    }
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isFile() && entry.name.endsWith('.test.ts')) {
+        resolveInside(root, full.slice(root.length + 1).replace(/\\/g, '/'));
+        files.push(full);
+      } else if (entry.isDirectory()) {
+        await walk(full);
+      }
+    }
+  };
+  await walk(testsDir);
+  return files.sort();
 }
 
 async function test(context: CommandContext): Promise<Diagnostic[]> {
