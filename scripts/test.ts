@@ -52,7 +52,7 @@ async function discoverTestFiles(root: string): Promise<string[]> {
 async function test(context: CommandContext): Promise<Diagnostic[]> {
   const files = await discoverTestFiles(context.root);
   if (files.length === 0) {
-    return [createDiagnostic('validation', 'NO_TESTS', 'No tests/*.test.ts files found', {
+    return [createDiagnostic('validation', 'NO_TESTS', 'No tests/**/*.test.ts files found', {
       command: context.name,
       path: 'tests',
     })];
