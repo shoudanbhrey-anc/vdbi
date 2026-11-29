@@ -163,3 +163,39 @@ export async function makeTempProject(options: TempProjectOptions = {}): Promise
     },
   };
 }
+
+/** Copies the byte-identical archived legacy fixture into a fresh temporary project. */
+export async function makeLegacyFixtureProject(): Promise<TempProject> {
+  const config = await loadTestConfig();
+  const project = await makeTempProject({ includeTestsDir: false });
+  try {
+    const relativePath = `docs/legacy/${config.legacy.copy.split('/').pop() as string}`;
+    const target = join(project.root, relativePath);
+    await copyFile(fixturePath(config.legacy.copy), target);
+    const source = legacySourceFor(relativePath, await readFile(target), {
+      id: 'legacy-amazon-guide-2026',
+      originalPath: config.legacy.source.split('/').pop() as string,
+      note: 'byte-identical legacy fixture copy',
+    });
+    const manifest = makeManifest([source]);
+    project.manifest = manifest;
+    await writeFile(join(project.root, 'config', 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+    return project;
+  } catch (error) {
+    await project.cleanup();
+    throw error;
+  }
+}
+
+/** Runs an async callback with a temporary project and always removes it. */
+export async function withTempProject<T>(
+  options: TempProjectOptions,
+  fn: (project: TempProject) => Promise<T>,
+): Promise<T> {
+  const project = await makeTempProject(options);
+  try {
+    return await fn(project);
+  } finally {
+    await project.cleanup();
+  }
+}
