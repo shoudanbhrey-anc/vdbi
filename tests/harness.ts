@@ -82,3 +82,39 @@ export function legacySourceFor(
     ...overrides,
   };
 }
+
+export function makeManifest(sources: LegacySource[], overrides: Record<string, unknown> = {}): Manifest {
+  return {
+    schemaVersion: 1,
+    project: { name: 'vdbi-test', description: 'test fixture project', version: '0.1.0' },
+    directories: {
+      config: 'config',
+      src: 'src',
+      docs: 'docs',
+      legacy: 'docs/legacy',
+      tests: 'tests',
+    },
+    pipeline: {
+      sourceDirectory: 'docs/legacy',
+      allowedExtensions: ['.md'],
+      allowedEncodings: ['utf8'],
+      maxDocumentBytes: 100000,
+      maxRenderedBodyChars: 50000,
+    },
+    legacySources: sources,
+    ...overrides,
+  } as Manifest;
+}
+
+export type TempProjectOptions = {
+  sources?: { relativePath: string; data: Buffer | string; source?: Partial<LegacySource> }[];
+  manifest?: Manifest;
+  validationConfig?: ValidationConfig | Record<string, unknown> | null;
+  includeTestsDir?: boolean;
+};
+
+export type TempProject = {
+  root: string;
+  manifest: Manifest;
+  cleanup: () => Promise<void>;
+};
