@@ -118,3 +118,48 @@ export type TempProject = {
   manifest: Manifest;
   cleanup: () => Promise<void>;
 };
+
+/** Creates an isolated temporary project with a consistent manifest for CLI and loader tests. */
+export async function makeTempProject(options: TempProjectOptions = {}): Promise<TempProject> {
+  const root = await mkdtemp(join(tmpdir(), 'vdbi-fixture-'));
+  await mkdir(join(root, 'config'), { recursive: true });
+  await mkdir(join(root, 'docs', 'legacy'), { recursive: true });
+  if (options.includeTestsDir !== false) {
+    await mkdir(join(root, 'tests'), { recursive: true });
+  }
+
+  const entries = options.sources ?? [
+    { relativePath: 'docs/legacy/sample.md', data: '# Sample\n\nNo links here.\n' },
+  ];
+  const sources: LegacySource[] = [];
+  for (const entry of entries) {
+    const bytes = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data, 'utf8');
+    const target = join(root, entry.relativePath);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, bytes);
+    sources.push(legacySourceFor(entry.relativePath, bytes, {
+      id: entry.relativePath.replace(/^.*\//, '').replace(/\.md$/i, ''),
+      ...entry.source,
+    }));
+  }
+
+  const manifest = makeManifest(sources, options.manifest ? { ...options.manifest } : {});
+  await writeFile(join(root, 'config', 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
+  if (options.validationConfig !== null) {
+    const config = options.validationConfig ?? DEFAULT_VALIDATION_CONFIG;
+    await writeFile(
+      join(root, 'config', 'validation.json'),
+      `${JSON.stringify({ schemaVersion: 1, ...config }, null, 2)}\n`,
+      'utf8',
+    );
+  }
+
+  return {
+    root,
+    manifest,
+    cleanup: async () => {
+      await rm(root, { recursive: true, force: true });
+    },
+  };
+}
