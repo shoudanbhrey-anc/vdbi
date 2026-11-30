@@ -120,3 +120,28 @@ test('validateManifest enforces pipeline limits, extensions, encodings, and sour
   assert.throws(() => validateManifest(withPipeline({ maxRenderedBodyChars: 1.5 })), (e: unknown) =>
     e instanceof ManifestError && e.code === 'INVALID_PIPELINE');
 });
+
+test('validateManifest enforces source fields, digest format, path safety, and unique ids', () => {
+  const withSource = (source: Record<string, unknown>) =>
+    makeManifest([], { legacySources: [baseSource(source)] });
+  assert.throws(() => validateManifest(makeManifest([], { legacySources: {} })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCES');
+  assert.throws(() => validateManifest(makeManifest([], { legacySources: [null] })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+  assert.throws(() => validateManifest(withSource({ title: 'extra', id: '' })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+  assert.throws(() => validateManifest(withSource({ sizeBytes: -5 })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+  assert.throws(() => validateManifest(withSource({ sizeBytes: 1.2 })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+  assert.throws(() => validateManifest(withSource({ status: 'published' })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+  assert.throws(() => validateManifest(withSource({ publishable: 'false' })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+  assert.throws(() => validateManifest(withSource({ sha256: 'ABCD' })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_SOURCE');
+  assert.throws(() => validateManifest(withSource({ path: '../outside.md' })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSAFE_PATH');
+  assert.throws(() => validateManifest(makeManifest([], { legacySources: [baseSource(), baseSource()] })),
+    (e: unknown) => e instanceof ManifestError && e.code === 'DUPLICATE_SOURCE_ID');
+});
