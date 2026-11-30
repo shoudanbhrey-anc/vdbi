@@ -38,3 +38,42 @@ function baseSource(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+test('repository manifest and config/test.json describe the same archived legacy bytes', async () => {
+  const config = await loadTestConfig();
+  const manifest = await loadManifest(TEST_ROOT);
+  assert.equal(manifest.schemaVersion, 1);
+  assert.equal(manifest.project.name, 'vdbi');
+  assert.equal(manifest.pipeline.sourceDirectory, 'docs/legacy');
+  assert.equal(manifest.legacySources.length, 1);
+  assert.equal(manifest.legacySources[0].sha256, config.legacy.sha256);
+  assert.equal(manifest.legacySources[0].sizeBytes, config.legacy.sizeBytes);
+  const verified = await verifyAllLegacySources(TEST_ROOT);
+  assert.equal(verified.length, 1);
+  assert.equal(verified[0].ok, true);
+  assert.equal(verified[0].actualBytes, config.legacy.sizeBytes);
+});
+
+test('isSafeRelativePath and assertSafeRelativePath guard path syntax', () => {
+  for (const valid of ['docs/legacy/file.md', 'config/manifest.json', 'a/b/c']) {
+    assert.equal(isSafeRelativePath(valid), true);
+    assert.equal(assertSafeRelativePath(valid, 'path'), valid);
+  }
+  for (const invalid of [
+    '', null, undefined, 42, 'a\0b', '/etc/passwd', 'C:\\Windows', '../a', 'a/../b',
+    'a//b', './a', '.', '..', '\\server\\share',
+  ]) {
+    assert.equal(isSafeRelativePath(invalid), false, `expected unsafe: ${String(invalid)}`);
+    assert.throws(() => assertSafeRelativePath(invalid, 'path'), (e: unknown) =>
+      e instanceof ManifestError && e.code === 'UNSAFE_PATH' && /Invalid relative path for path/.test(e.message));
+  }
+});
+
+test('resolveInside confines normal paths and reports PATH_ESCAPE or UNSAFE_PATH', () => {
+  assert.equal(resolveInside('/repo', 'docs/legacy/a.md'), join('/repo', 'docs', 'legacy', 'a.md'));
+  assert.equal(resolveInside('/repo', './docs/a.md'), join('/repo', 'docs', 'a.md'));
+  assert.throws(() => resolveInside('/repo', '../secret'), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSAFE_PATH');
+  assert.throws(() => resolveInside('/repo', 'a\0b'), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSAFE_PATH');
+});
