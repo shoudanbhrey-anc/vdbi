@@ -30,3 +30,46 @@ test('fixture catalog and test config describe the byte-identical legacy copy', 
   assert.equal(config.diagnostics.exitCodes.usageError, 4);
   assert.ok(await samplePath('malformedFrontmatter'));
 });
+
+test('loadDocument loads a verified UTF-8 fixture and preserves manifest metadata', async () => {
+  const project = await makeLegacyFixtureProject();
+  try {
+    const source = project.manifest.legacySources[0];
+    const doc = await loadDocument(project.root, source);
+    assert.equal(doc.id, source.id);
+    assert.equal(doc.path, source.path);
+    assert.equal(doc.originalPath, source.originalPath);
+    assert.equal(doc.publishable, false);
+    assert.equal(doc.sha256, source.sha256);
+    assert.equal(doc.sizeBytes, 19851);
+    assert.equal(Buffer.byteLength(doc.content, 'utf8'), 19851);
+    assert.match(doc.content, /^#/);
+  } finally {
+    await project.cleanup();
+  }
+});
+
+test('loadDocument rejects unsupported extensions before touching the filesystem', async () => {
+  await withTempProject({}, async ({ root, manifest }) => {
+    const source = { ...manifest.legacySources[0], path: 'docs/legacy/sample.txt' };
+    await assert.rejects(() => loadDocument(root, source), (e: unknown) =>
+      e instanceof PipelineError
+      && e.code === 'UNSUPPORTED_EXTENSION'
+      && e.sourceId === source.id
+      && /allowed: \.md/.test(e.message));
+  });
+});
+
+test('loadDocument rejects unsupported encodings case-insensitively', async () => {
+  await withTempProject({}, async ({ root, manifest }) => {
+    const latin = { ...manifest.legacySources[0], encoding: 'ISO-8859-1' };
+    await assert.rejects(() => loadDocument(root, latin), (e: unknown) =>
+      e instanceof PipelineError
+      && e.code === 'UNSUPPORTED_ENCODING'
+      && /ISO-8859-1/.test(e.message));
+
+    const utf8Alias = { ...manifest.legacySources[0], encoding: 'UTF_8' };
+    const doc = await loadDocument(root, utf8Alias, { allowedEncodings: ['utf8'] });
+    assert.equal(doc.encoding, 'UTF_8');
+  });
+});
