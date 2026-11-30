@@ -14,3 +14,30 @@ test('parseFrontmatter returns empty data and original body when no fence is pre
   assert.deepEqual(parseFrontmatter(content), { data: {}, body: content, lineCount: 0 });
   assert.deepEqual(parseFrontmatter('---\n'), { data: {}, body: '---\n', lineCount: 0 });
 });
+
+test('parseFrontmatter parses simple key/value pairs, quotes, comments, and CRLF', () => {
+  const content = '---\r\ntitle: "Quoted Title"\r\n# comment\r\n\r\ntags: a,b\r\nupdatedAt: 2026-11-14\r\n---\r\n# Body\r\n';
+  const result = parseFrontmatter(content, 'sample');
+  assert.equal(result.lineCount, 7);
+  assert.deepEqual(result.data, {
+    title: 'Quoted Title',
+    tags: 'a,b',
+    updatedAt: '2026-11-14',
+  });
+  assert.equal(result.body, '# Body');
+});
+
+test('parseFrontmatter rejects malformed lines and duplicate keys with source ids', async () => {
+  const malformed = await readSample('malformedFrontmatter');
+  assert.throws(() => parseFrontmatter(malformed, 'bad-fm'), (e: unknown) =>
+    e instanceof PipelineError
+    && e.code === 'INVALID_FRONTMATTER'
+    && e.sourceId === 'bad-fm'
+    && /Malformed frontmatter line 3/.test(e.message));
+
+  const duplicate = await readSample('duplicateFrontmatterKey');
+  assert.throws(() => parseFrontmatter(duplicate), (e: unknown) =>
+    e instanceof PipelineError
+    && e.code === 'INVALID_FRONTMATTER'
+    && /Duplicate frontmatter key: title/.test(e.message));
+});
