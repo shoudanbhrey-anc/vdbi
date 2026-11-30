@@ -145,3 +145,66 @@ test('validateManifest enforces source fields, digest format, path safety, and u
   assert.throws(() => validateManifest(makeManifest([], { legacySources: [baseSource(), baseSource()] })),
     (e: unknown) => e instanceof ManifestError && e.code === 'DUPLICATE_SOURCE_ID');
 });
+
+test('loadManifest reports structured errors for missing, unreadable JSON, and invalid shapes', async () => {
+  await withTempProject({}, async ({ root, manifest }) => {
+    assert.equal((await loadManifest(root)).project.name, manifest.project.name);
+    await rm(join(root, 'config', 'manifest.json'));
+    await assert.rejects(() => loadManifest(root), (e: unknown) =>
+      e instanceof ManifestError && e.code === 'MANIFEST_READ_FAILED');
+
+    await writeFile(join(root, 'config', 'manifest.json'), '{broken', 'utf8');
+    await assert.rejects(() => loadManifest(root), (e: unknown) =>
+      e instanceof ManifestError && e.code === 'MANIFEST_PARSE_FAILED');
+
+    await writeFile(join(root, 'config', 'manifest.json'), '{}', 'utf8');
+    await assert.rejects(() => loadManifest(root), (e: unknown) =>
+      e instanceof ManifestError && e.code === 'UNSUPPORTED_SCHEMA');
+  });
+});
+
+test('verifyLegacySource distinguishes missing files, size mismatch, hash mismatch, and success', async () => {
+  await withTempProject({
+    sources: [{ relativePath: 'docs/legacy/sample.md', data: 'abc' }],
+  }, async ({ root, manifest }) => {
+    const source = manifest.legacySources[0];
+    const exact = await verifyLegacySource(root, source);
+    assert.equal(exact.ok, true);
+    assert.equal(exact.reason, null);
+    assert.equal(exact.actualBytes, 3);
+
+    const size = await verifyLegacySource(root, { ...source, sizeBytes: 10 });
+    assert.equal(size.ok, false);
+    assert.match(size.reason ?? '', /^size_mismatch:/);
+
+    const hash = await verifyLegacySource(root, { ...source, sha256: emptyDigest });
+    assert.equal(hash.ok, false);
+    assert.match(hash.reason ?? '', /^hash_mismatch:/);
+    assert.equal(hash.actualSha256, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+
+    const unsafe = await verifyLegacySource(root, { ...source, path: '../outside.md' });
+    assert.equal(unsafe.ok, false);
+    assert.match(unsafe.reason ?? '', /UNSAFE_PATH|Invalid relative path/);
+
+    await rm(join(root, source.path));
+    const missing = await verifyLegacySource(root, source);
+    assert.equal(missing.ok, false);
+    assert.equal(missing.actualBytes, null);
+    assert.match(missing.reason ?? '', /^read_failed:/);
+  });
+});
+
+test('verifyAllLegacySources aggregates results across multiple declared sources', async () => {
+  const minimal = await readSampleBytes('minimal');
+  await withTempProject({
+    sources: [
+      { relativePath: 'docs/legacy/a.md', data: minimal },
+      { relativePath: 'docs/legacy/b.md', data: '# B\n' },
+    ],
+  }, async ({ root }) => {
+    const all = await verifyAllLegacySources(root);
+    assert.equal(all.length, 2);
+    assert.deepEqual(all.map((r) => r.ok), [true, true]);
+    await mkdir(join(root, 'docs', 'legacy', 'empty'), { recursive: true });
+  });
+});
