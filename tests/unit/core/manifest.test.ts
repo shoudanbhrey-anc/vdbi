@@ -77,3 +77,46 @@ test('resolveInside confines normal paths and reports PATH_ESCAPE or UNSAFE_PATH
   assert.throws(() => resolveInside('/repo', 'a\0b'), (e: unknown) =>
     e instanceof ManifestError && e.code === 'UNSAFE_PATH');
 });
+
+test('validateManifest applies pipeline defaults and accepts a valid manifest', () => {
+  const manifest = makeManifest([legacySourceFor('docs/legacy/sample.md', '# Sample\n')], {
+    pipeline: undefined,
+  });
+  assert.deepEqual(manifest.pipeline, DEFAULT_PIPELINE_CONFIG);
+  const validated = validateManifest(manifest);
+  assert.equal(validated.schemaVersion, 1);
+  assert.equal(validated.legacySources.length, 1);
+});
+
+test('validateManifest rejects invalid root, schema, project, and directories', () => {
+  for (const root of [null, [], 'text', 7]) {
+    assert.throws(() => validateManifest(root), (e: unknown) =>
+      e instanceof ManifestError && e.code === 'INVALID_MANIFEST');
+  }
+  assert.throws(() => validateManifest(makeManifest([], { schemaVersion: '1' })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSUPPORTED_SCHEMA');
+  assert.throws(() => validateManifest(makeManifest([], { project: null })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_PROJECT');
+  assert.throws(() => validateManifest(makeManifest([], { project: { name: '  ', description: 'd', version: '1' } })),
+    (e: unknown) => e instanceof ManifestError && e.code === 'INVALID_PROJECT');
+  assert.throws(() => validateManifest(makeManifest([], { directories: [] })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_DIRECTORIES');
+  assert.throws(() => validateManifest(makeManifest([], { directories: { legacy: '../escape' } })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'UNSAFE_PATH');
+});
+
+test('validateManifest enforces pipeline limits, extensions, encodings, and source directory', () => {
+  const withPipeline = (pipeline: Record<string, unknown>) => makeManifest([], { pipeline });
+  assert.throws(() => validateManifest(withPipeline({ sourceDirectory: 'elsewhere' })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_PIPELINE' && /must be declared in directories/.test(e.message));
+  assert.throws(() => validateManifest(withPipeline({ allowedExtensions: [] })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_PIPELINE');
+  assert.throws(() => validateManifest(withPipeline({ allowedExtensions: ['md'] })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_PIPELINE');
+  assert.throws(() => validateManifest(withPipeline({ allowedEncodings: ['utf 8'] })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_PIPELINE');
+  assert.throws(() => validateManifest(withPipeline({ maxDocumentBytes: 0 })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_PIPELINE');
+  assert.throws(() => validateManifest(withPipeline({ maxRenderedBodyChars: 1.5 })), (e: unknown) =>
+    e instanceof ManifestError && e.code === 'INVALID_PIPELINE');
+});
