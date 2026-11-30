@@ -118,3 +118,57 @@ test('loadDocument confines source paths with resolveInside', async () => {
       e instanceof PipelineError && e.code === 'UNSAFE_PATH' && e.sourceId === source.id);
   });
 });
+
+test('discoverSourcePaths lists only allowed flat files in sorted order', async () => {
+  const minimal = await readSampleBytes('minimal');
+  const frontmatter = await readSampleBytes('frontmatter');
+  await withTempProject({
+    sources: [
+      { relativePath: 'docs/legacy/b.md', data: frontmatter },
+      { relativePath: 'docs/legacy/a.md', data: minimal },
+      { relativePath: 'docs/legacy/notes.txt', data: 'ignored' },
+    ],
+  }, async ({ root, manifest }) => {
+    assert.deepEqual(await discoverSourcePaths(root, manifest), [
+      'docs/legacy/a.md',
+      'docs/legacy/b.md',
+    ]);
+    const custom = { ...manifest, pipeline: { ...manifest.pipeline, allowedExtensions: ['.txt'] } };
+    assert.deepEqual(await discoverSourcePaths(root, custom), ['docs/legacy/notes.txt']);
+  });
+});
+
+test('discoverSourcePaths reports NO_SOURCES for a missing source directory', async () => {
+  await withTempProject({}, async ({ root, manifest }) => {
+    await rm(join(root, 'docs', 'legacy'), { recursive: true, force: true });
+    await assert.rejects(() => discoverSourcePaths(root, manifest), (e: unknown) =>
+      e instanceof PipelineError && e.code === 'NO_SOURCES' && /Unable to read source directory/.test(e.message));
+  });
+});
+
+test('loadManifestDocuments accepts a declared set and rejects undeclared or missing files', async () => {
+  const minimal = '# Declared\n\nNo links.\n';
+  const undeclared = '# Undeclared\n';
+  await withTempProject({
+    sources: [{ relativePath: 'docs/legacy/declared.md', data: minimal }],
+  }, async ({ root, manifest }) => {
+    const ok = await loadManifestDocuments(root, manifest);
+    assert.equal(ok.failures.length, 0);
+    assert.equal(ok.documents.length, 1);
+    assert.equal(ok.documents[0].content, minimal);
+
+    await writeFile(join(root, 'docs', 'legacy', 'extra.md'), undeclared, 'utf8');
+    const extra = await loadManifestDocuments(root, manifest);
+    assert.equal(extra.documents.length, 0);
+    assert.equal(extra.failures.length, 1);
+    assert.equal(extra.failures[0].code, 'OUTSIDE_LEGACY_DIRECTORY');
+    assert.match(extra.failures[0].message, /extra\.md/);
+
+    await rm(join(root, 'docs', 'legacy', 'declared.md'));
+    await rm(join(root, 'docs', 'legacy', 'extra.md'));
+    const missing = await loadManifestDocuments(root, manifest);
+    assert.equal(missing.documents.length, 0);
+    assert.equal(missing.failures[0].code, 'INTEGRITY_FAILED');
+    assert.match(missing.failures[0].message, /Declared source missing/);
+  });
+});
