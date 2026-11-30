@@ -73,3 +73,48 @@ test('loadDocument rejects unsupported encodings case-insensitively', async () =
     assert.equal(doc.encoding, 'UTF_8');
   });
 });
+
+test('loadDocument fails integrity verification for tampered and missing files', async () => {
+  await withTempProject({}, async ({ root, manifest }) => {
+    const source = manifest.legacySources[0];
+    await writeFile(join(root, source.path), 'tampered', 'utf8');
+    await assert.rejects(() => loadDocument(root, source), (e: unknown) =>
+      e instanceof PipelineError
+      && e.code === 'INTEGRITY_FAILED'
+      && /hash_mismatch/.test(e.message)
+      && e.sourceId === source.id);
+
+    await rm(join(root, source.path));
+    await assert.rejects(() => loadDocument(root, source), (e: unknown) =>
+      e instanceof PipelineError
+      && e.code === 'INTEGRITY_FAILED'
+      && /read_failed:/.test(e.message));
+  });
+});
+
+test('loadDocument enforces maxDocumentBytes and INVALID UTF-8 decoding', async () => {
+  const badBytes = await readSampleBytes('invalidUtf8');
+  await withTempProject({
+    sources: [{ relativePath: 'docs/legacy/invalid.md', data: badBytes }],
+  }, async ({ root, manifest }) => {
+    const source = manifest.legacySources[0];
+    await assert.rejects(() => loadDocument(root, source, { maxBytes: 4 }), (e: unknown) =>
+      e instanceof PipelineError
+      && e.code === 'INTEGRITY_FAILED'
+      && /maxDocumentBytes/.test(e.message));
+
+    await assert.rejects(() => loadDocument(root, source), (e: unknown) =>
+      e instanceof PipelineError
+      && e.code === 'DECODE_FAILED'
+      && /Invalid UTF-8/.test(e.message)
+      && e.sourceId === source.id);
+  });
+});
+
+test('loadDocument confines source paths with resolveInside', async () => {
+  await withTempProject({}, async ({ root, manifest }) => {
+    const source = { ...manifest.legacySources[0], path: '../outside.md' };
+    await assert.rejects(() => loadDocument(root, source), (e: unknown) =>
+      e instanceof PipelineError && e.code === 'UNSAFE_PATH' && e.sourceId === source.id);
+  });
+});
