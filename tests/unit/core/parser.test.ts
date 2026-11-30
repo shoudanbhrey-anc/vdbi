@@ -41,3 +41,29 @@ test('parseFrontmatter rejects malformed lines and duplicate keys with source id
     && e.code === 'INVALID_FRONTMATTER'
     && /Duplicate frontmatter key: title/.test(e.message));
 });
+
+test('parseFrontmatter rejects unterminated blocks', async () => {
+  const unterminated = await readSample('unterminatedFrontmatter');
+  assert.throws(() => parseFrontmatter(unterminated, 'unclosed'), (e: unknown) =>
+    e instanceof PipelineError
+    && e.code === 'INVALID_FRONTMATTER'
+    && e.sourceId === 'unclosed'
+    && /Unterminated frontmatter block/.test(e.message));
+});
+
+test('countLinks deduplicates markdown links and bare URLs and strips trailing punctuation', () => {
+  assert.equal(countLinks('No links.'), 0);
+  assert.equal(countLinks('[a](./x.md) [b](./x.md)'), 1);
+  assert.equal(countLinks('See https://example.com/a, https://example.com/a.'), 1);
+  assert.equal(countLinks('[doc](https://example.com/a) and https://example.com/a'), 1);
+  assert.equal(countLinks('[a](./a.md) [b](./b.md) https://example.com/c'), 3);
+});
+
+test('extractTitle prefers frontmatter title, then the first ATX heading', () => {
+  assert.equal(extractTitle('# Heading', { title: 'From Frontmatter' }), 'From Frontmatter');
+  assert.equal(extractTitle('  ## Nested Heading  ##', {}), 'Nested Heading');
+  assert.equal(extractTitle('Text before\n# Real Title', {}), 'Real Title');
+  assert.equal(extractTitle('######', {}), null);
+  assert.equal(extractTitle('No heading here', {}), null);
+  assert.equal(extractTitle('# Title', { title: '   ' }), null);
+});
