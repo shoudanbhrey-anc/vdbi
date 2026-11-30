@@ -172,3 +172,30 @@ test('loadManifestDocuments accepts a declared set and rejects undeclared or mis
     assert.match(missing.failures[0].message, /Declared source missing/);
   });
 });
+
+test('loadManifestDocuments aggregates per-source load failures with typed codes', async () => {
+  const badBytes = await readSampleBytes('invalidUtf8');
+  await withTempProject({
+    sources: [{ relativePath: 'docs/legacy/invalid.md', data: badBytes }],
+  }, async ({ root, manifest }) => {
+    const result = await loadManifestDocuments(root, manifest);
+    assert.equal(result.documents.length, 0);
+    assert.equal(result.failures.length, 1);
+    assert.equal(result.failures[0].code, 'DECODE_FAILED');
+    assert.equal(result.failures[0].path, 'docs/legacy/invalid.md');
+  });
+});
+
+test('loadDocument respects custom option overrides over default pipeline config', async () => {
+  await withTempProject({}, async ({ root, manifest }) => {
+    assert.ok(DEFAULT_PIPELINE_CONFIG.maxDocumentBytes >= manifest.pipeline.maxDocumentBytes);
+    const doc = await loadDocument(root, manifest.legacySources[0], {
+      config: { ...manifest.pipeline, allowedExtensions: ['.txt'] },
+      allowedExtensions: ['.md'],
+      maxBytes: 100000,
+    });
+    assert.ok(doc.content.includes('No links here.'));
+    const digest = sha256(doc.content);
+    assert.notEqual(digest, doc.sha256);
+  });
+});
