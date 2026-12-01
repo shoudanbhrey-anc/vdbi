@@ -87,3 +87,22 @@ test('parseDocument extracts metadata and body from the frontmatter fixture', as
   assert.match(parsed.body, /^# Frontmatter Body/);
   assert.equal(parsed.body.includes('title:'), false);
 });
+
+test('parseDocument detects inline updatedAt and title without frontmatter', async () => {
+  const minimal = await readSample('minimal');
+  const parsed = parseDocument(`${minimal}\n更新时间：2026-11-14\n`);
+  assert.equal(parsed.frontmatterLines, 0);
+  assert.equal(parsed.metadata.title, 'Minimal Fixture');
+  assert.equal(parsed.metadata.updatedAt, '2026-11-14');
+  assert.deepEqual(parsed.metadata.tags, []);
+  assert.equal(parsed.metadata.linkCount, 0);
+  assert.equal(parsed.metadata.headingCount, 1);
+});
+
+test('parseDocument propagates frontmatter errors from malformed fixtures', async () => {
+  await assert.rejects(() => parseDocument(await readSample('duplicateFrontmatterKey'), 'dup'), (e: unknown) =>
+    e instanceof PipelineError && e.code === 'INVALID_FRONTMATTER' && e.sourceId === 'dup');
+  const bytes = await readSampleBytes('invalidUtf8');
+  const decoded = new TextDecoder('utf-8').decode(bytes);
+  assert.match(decoded, /Invalid UTF-8/);
+});
