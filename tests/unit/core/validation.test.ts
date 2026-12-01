@@ -32,3 +32,40 @@ function document(overrides: Partial<LoadedDocument> = {}): LoadedDocument {
     ...overrides,
   };
 }
+
+test('validateValidationConfig applies defaults, lowercases arrays, and merges severity', () => {
+  const minimal = validateValidationConfig({ schemaVersion: 1 });
+  assert.equal(minimal.enabled, true);
+  assert.deepEqual(minimal.input.allowedEncodings, ['utf8', 'utf-8']);
+  assert.equal(minimal.metadata.maxTags, 32);
+  assert.equal(minimal.severity.MISSING_FILE, 'error');
+
+  const custom = validateValidationConfig({
+    schemaVersion: 1,
+    enabled: false,
+    input: { allowedEncodings: ['UTF-8', 'UTF_8'], maxDocumentBytes: 12 },
+    links: { forbiddenUriSchemes: ['JAVASCRIPT:'] },
+    severity: { EMPTY_CONTENT: 'warning' },
+  });
+  assert.equal(custom.enabled, false);
+  assert.deepEqual(custom.input.allowedEncodings, ['utf-8', 'utf_8']);
+  assert.equal(custom.input.maxDocumentBytes, 12);
+  assert.deepEqual(custom.links.forbiddenUriSchemes, ['javascript:']);
+  assert.equal(custom.severity.EMPTY_CONTENT, 'warning');
+  assert.equal(custom.severity.MISSING_FILE, 'error');
+});
+
+test('validateValidationConfig rejects malformed schema, types, and severity values', () => {
+  assert.throws(() => validateValidationConfig(null), (e: unknown) =>
+    e instanceof PipelineError && e.code === 'MALFORMED_METADATA' && /root must be an object/.test(e.message));
+  assert.throws(() => validateValidationConfig({}), (e: unknown) =>
+    e instanceof PipelineError && /schemaVersion/.test(e.message));
+  assert.throws(() => validateValidationConfig({ schemaVersion: 1, enabled: 'yes' }), (e: unknown) =>
+    e instanceof PipelineError && /enabled must be a boolean/.test(e.message));
+  assert.throws(() => validateValidationConfig({ schemaVersion: 1, input: { maxDocumentBytes: 0 } }), (e: unknown) =>
+    e instanceof PipelineError && /positive safe integer/.test(e.message));
+  assert.throws(() => validateValidationConfig({ schemaVersion: 1, input: { allowedEncodings: [1] } }), (e: unknown) =>
+    e instanceof PipelineError && /array of strings/.test(e.message));
+  assert.throws(() => validateValidationConfig({ schemaVersion: 1, severity: { X: 'fatal' } }), (e: unknown) =>
+    e instanceof PipelineError && /severity.X/.test(e.message));
+});
