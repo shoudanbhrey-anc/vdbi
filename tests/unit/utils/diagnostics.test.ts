@@ -64,3 +64,36 @@ test('exit code mappings, help text, and diagnostic codes are consistent', () =>
   assert.equal(diagnosticCode(new Error('plain'), 'usage'), 'USAGE_ERROR');
   assert.equal(diagnosticCode(new Error('plain'), 'validation'), 'VALIDATION_FAILED');
 });
+
+test('classifyError maps known IO, validation, usage, and internal errors', () => {
+  assert.equal(classifyError(new CliUsageError('bad option')), 'usage');
+  assert.equal(classifyError(Object.assign(new Error('nope'), { category: 'io' })), 'io');
+  assert.equal(classifyError(Object.assign(new Error('nope'), { code: 'EACCES' })), 'io');
+  assert.equal(classifyError(Object.assign(new Error('nope'), { code: 'OUTPUT_WRITE_FAILED' })), 'io');
+  assert.equal(classifyError(new ManifestError('MANIFEST_READ_FAILED', 'read failed')), 'io');
+  assert.equal(classifyError(new ManifestError('UNSAFE_PATH', 'bad path')), 'validation');
+  assert.equal(classifyError(new PipelineError('INVALID_FRONTMATTER', 'bad fm')), 'validation');
+  assert.equal(classifyError(new PipelineError('NO_SOURCES', 'none')), 'validation');
+  assert.equal(classifyError(new Error('unexpected')), 'internal');
+});
+
+test('formatDiagnostic and formatCommandResult render plain and JSON diagnostics', () => {
+  const diagnostic = createDiagnostic('validation', 'INVALID_FRONTMATTER', 'unterminated block', {
+    command: 'validate',
+    sourceId: 'sample',
+    path: 'docs/legacy/sample.md',
+    hint: 'Close the frontmatter fence.',
+    severity: 'warning',
+  });
+  assert.match(formatDiagnostic(diagnostic), /WARNING \[validation\/INVALID_FRONTMATTER\]/);
+  assert.match(formatDiagnostic(diagnostic), /command=validate source=sample path=docs\/legacy\/sample\.md/);
+  assert.match(formatDiagnostic(diagnostic), /HINT: Close the frontmatter fence\./);
+  const json = JSON.parse(formatDiagnostic(diagnostic, true));
+  assert.equal(json.level, 'warning');
+  assert.equal(json.hint, 'Close the frontmatter fence.');
+  assert.equal(JSON.parse(formatDiagnostic(createDiagnostic('io', 'ENOENT', 'missing'), true)).hint, undefined);
+
+  const result = { command: 'test', exitCode: EXIT_CODES.VALIDATION_FAILED, ok: false, diagnostics: [diagnostic] };
+  assert.equal(formatCommandResult(result, true), JSON.stringify(result));
+  assert.equal(formatCommandResult({ ...result, diagnostics: [], exitCode: 0, ok: true }), 'OK [test] exit=0');
+});
