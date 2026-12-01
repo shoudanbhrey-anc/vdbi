@@ -97,3 +97,55 @@ test('formatDiagnostic and formatCommandResult render plain and JSON diagnostics
   assert.equal(formatCommandResult(result, true), JSON.stringify(result));
   assert.equal(formatCommandResult({ ...result, diagnostics: [], exitCode: 0, ok: true }), 'OK [test] exit=0');
 });
+
+test('parseCliOptions and runCommand handle help, JSON mode, and error precedence', async () => {
+  const opts = parseCliOptions(['--json', '--root=tmp', 'arg'], TEST_ROOT);
+  assert.equal(opts.json, true);
+  assert.equal(opts.root, 'tmp');
+  assert.deepEqual(opts.args, ['arg']);
+  assert.throws(() => parseCliOptions(['--unknown'], TEST_ROOT), CliUsageError);
+  assert.throws(() => parseCliOptions(['--root='], TEST_ROOT), CliUsageError);
+
+  const warnings = [{ ...createDiagnostic('validation', 'WARN', 'minor'), severity: 'warning' as const }];
+  assert.equal(exitCodeForDiagnostics(warnings), EXIT_CODES.SUCCESS);
+  assert.equal(exitCodeForDiagnostics([...warnings, createDiagnostic('validation', 'ERR', 'bad')]), EXIT_CODES.VALIDATION_FAILED);
+  assert.equal(exitCodeForDiagnostics([createDiagnostic('io', 'ENOENT', 'missing'), createDiagnostic('validation', 'ERR', 'bad')]), EXIT_CODES.IO_FAILED);
+  assert.equal(exitCodeForDiagnostics([createDiagnostic('usage', 'USAGE_ERROR', 'bad')]), EXIT_CODES.USAGE_ERROR);
+  assert.equal(exitCodeForDiagnostics([createDiagnostic('internal', 'BOOM', 'bad')]), EXIT_CODES.INTERNAL_ERROR);
+
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const result = await runCommand('diagnostics', () => {
+    throw new CliUsageError('unknown option');
+  }, {
+    argv: ['--json'],
+    setProcessExitCode: false,
+    write: (chunk, stream) => (stream === 'stdout' ? stdout : stderr).push(chunk),
+  });
+  assert.equal(result.exitCode, EXIT_CODES.USAGE_ERROR);
+  assert.equal(stderr.length, 0);
+  assert.equal(JSON.parse(stdout.join('')).diagnostics[0].code, 'USAGE_ERROR');
+});
+
+test('CLI enforces usage (4), IO (2), and validation (1) exit codes end-to-end', async () => {
+  const usage = await runScript('validate.ts', ['--bogus', '--json']);
+  assert.equal(usage.code, EXIT_CODES.USAGE_ERROR);
+  assert.equal(JSON.parse(usage.stdout).diagnostics[0].category, 'usage');
+
+  const emptyDir = await makeTempProject({ validationConfig: null });
+  try {
+    await rm(join(emptyDir.root, 'config', 'manifest.json'));
+    const io = await runScript('build.ts', ['--json', '--root', emptyDir.root]);
+    assert.equal(io.code, EXIT_CODES.IO_FAILED);
+    assert.equal(JSON.parse(io.stdout).diagnostics[0].category, 'io');
+  } finally {
+    await emptyDir.cleanup();
+  }
+
+  await withTempProject({}, async ({ root }) => {
+    await writeFile(join(root, 'docs', 'legacy', 'sample.md'), 'tampered', 'utf8');
+    const validation = await runScript('validate.ts', ['--json', '--root', root]);
+    assert.equal(validation.code, EXIT_CODES.VALIDATION_FAILED);
+    assert.equal(JSON.parse(validation.stdout).diagnostics[0].code, 'INTEGRITY_FAILED');
+  });
+});
