@@ -67,3 +67,23 @@ test('extractTitle prefers frontmatter title, then the first ATX heading', () =>
   assert.equal(extractTitle('No heading here', {}), null);
   assert.equal(extractTitle('# Title', { title: '   ' }), null);
 });
+
+test('parseDocument extracts metadata and body from the frontmatter fixture', async () => {
+  const content = await readSample('frontmatter');
+  const parsed = parseDocument(content, 'frontmatter');
+  assert.equal(parsed.frontmatterLines, 7);
+  assert.deepEqual(parsed.metadata, {
+    title: 'Frontmatter Fixture',
+    updatedAt: '2026-11-14 06:00:56',
+    tags: ['docs', 'fixtures', 'unit test'],
+    frontmatter: {
+      title: 'Frontmatter Fixture',
+      updatedAt: '2026-11-14 06:00:56',
+      tags: 'docs, fixtures, "unit test"',
+    },
+    linkCount: 2,
+    headingCount: 2,
+  });
+  assert.match(parsed.body, /^# Frontmatter Body/);
+  assert.equal(parsed.body.includes('title:'), false);
+});
