@@ -149,3 +149,27 @@ test('CLI enforces usage (4), IO (2), and validation (1) exit codes end-to-end',
     assert.equal(JSON.parse(validation.stdout).diagnostics[0].code, 'INTEGRITY_FAILED');
   });
 });
+
+test('test harness discovers nested unit suites and reports NO_TESTS cleanly', async () => {
+  const all = await runScript('test.ts', ['--json']);
+  assert.equal(all.code, EXIT_CODES.SUCCESS, all.stdout);
+  const summary = JSON.parse(all.stdout);
+  assert.ok(summary.diagnostics.some((d: { code: string }) => d.code === 'TESTS_PASSED'));
+
+  await withTempProject({ includeTestsDir: false }, async ({ root }) => {
+    await mkdir(join(root, 'tests'), { recursive: true });
+    const empty = await runScript('test.ts', ['--json', '--root', root]);
+    assert.equal(empty.code, EXIT_CODES.VALIDATION_FAILED);
+    assert.equal(JSON.parse(empty.stdout).diagnostics[0].code, 'NO_TESTS');
+  });
+});
+
+test('validation issue formatting respects configured severity overrides', () => {
+  const cfg = structuredClone(DEFAULT_VALIDATION_CONFIG);
+  cfg.severity.EMPTY_CONTENT = 'warning';
+  const issue = validationIssue(cfg, 'EMPTY_CONTENT', 'empty body', { line: 2 });
+  assert.equal(issue.severity, 'warning');
+  assert.equal(issue.line, 2);
+  assert.equal(issue.sectionIndex, null);
+  assert.equal(formatValidationIssue(issue), 'WARNING [EMPTY_CONTENT] (line 2): empty body');
+});
