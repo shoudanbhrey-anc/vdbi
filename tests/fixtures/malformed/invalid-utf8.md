@@ -1,3 +1,3 @@
 # Invalid UTF-8
 
-Bad byte: ï¿½ï¿½ here.
+Bad byte: ÿþ here.
