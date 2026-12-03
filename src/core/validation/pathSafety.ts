@@ -1,4 +1,4 @@
-import { isAbsolute, posix } from 'node:path';
+import { isAbsolute, posix, win32 } from 'node:path';
 import { isSafeRelativePath } from '../../manifest.ts';
 import type { ValidationConfig } from './config.ts';
 
