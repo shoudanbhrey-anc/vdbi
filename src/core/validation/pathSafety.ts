@@ -39,6 +39,14 @@ export function inspectLinkTarget(target: string, config: ValidationConfig): Pat
     return { safe: false, reason: `Control character in link target "${raw}"` };
   }
 
+  if (isAbsolute(decoded) || win32.isAbsolute(decoded) || decoded.startsWith('//')) {
+    return {
+      safe: false,
+      reason: `Absolute or drive-qualified path in link target "${raw}"`,
+      hint: 'Use a project-relative path confined to the source directory.',
+    };
+  }
+
   const normalizedSlashes = decoded.replace(/\\/g, '/');
   const hasTraversal = normalizedSlashes.split('/').some((segment) => segment === '..');
   if (hasTraversal || !isSafeRelativePath(normalizedSlashes)) {
