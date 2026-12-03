@@ -56,13 +56,6 @@ export function inspectLinkTarget(target: string, config: ValidationConfig): Pat
       hint: 'Use a confined relative path such as ./page.md or an explicit #anchor fragment.',
     };
   }
-  if (isAbsolute(decoded) || /^[a-zA-Z]:[\\/]/.test(decoded) || normalizedSlashes.startsWith('//')) {
-    return {
-      safe: false,
-      reason: `Absolute or drive-qualified path in link target "${raw}"`,
-      hint: 'Use a project-relative path confined to the source directory.',
-    };
-  }
 
   if (config.links.allowedRelativePrefixes.length > 0
     && !config.links.allowedRelativePrefixes.some((prefix) => normalizedSlashes.startsWith(prefix))) {
